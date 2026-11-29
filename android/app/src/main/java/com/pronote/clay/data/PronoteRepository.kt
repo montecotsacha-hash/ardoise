@@ -96,6 +96,15 @@ interface PronoteRepository {
     /** Trimestre actuellement affiché, ou null tant qu'aucune synchro n'a eu lieu. */
     fun selectedPeriodId(accountId: String): String?
 
+    /**
+     * Retient le trimestre choisi dès la sélection, avant toute requête.
+     *
+     * Sans ça, le choix n'était écrit qu'au retour d'une synchro réussie :
+     * hors ligne ou après un échec, le lancement suivant rouvrait l'ancien
+     * trimestre alors que l'utilisateur en avait choisi un autre.
+     */
+    fun rememberPeriod(accountId: String, periodId: String)
+
     suspend fun logout(accountId: String)
 
     suspend fun deleteLocalData(accountId: String)
@@ -210,6 +219,9 @@ class PronoteRepositoryImpl(
     override fun selectedPeriodId(accountId: String): String? =
         local.loadSelectedPeriod(accountId)
 
+    override fun rememberPeriod(accountId: String, periodId: String) =
+        local.saveSelectedPeriod(accountId, periodId)
+
     override suspend fun sync(accountId: String, periodId: String?): PronoteResult<SchoolSnapshot> {
         var stored = sessions.load(accountId)
             ?: return PronoteResult.Failure(PronoteError.SessionExpired)
@@ -248,9 +260,12 @@ class PronoteRepositoryImpl(
         // L'instantané déjà mémorisé pour CE trimestre : il permet de repérer
         // une moyenne officielle que Pronote n'a pas encore recalculée.
         val snapshot = toSnapshot(payload, payload.periodId?.let { local.loadSnapshot(accountId, it) })
-        val activePeriod = payload.periodId
-        local.saveSnapshot(accountId, snapshot, activePeriod)
-        if (activePeriod != null) local.saveSelectedPeriod(accountId, activePeriod)
+        // L'instantané appartient au trimestre que le serveur a réellement lu…
+        local.saveSnapshot(accountId, snapshot, payload.periodId)
+        // …mais le trimestre retenu reste celui DEMANDÉ : si le serveur répond
+        // sur son trimestre par défaut, ce n'est pas au passage d'écraser le
+        // choix de l'utilisateur.
+        (periodId ?: payload.periodId)?.let { local.saveSelectedPeriod(accountId, it) }
         onSnapshotSaved()
         Logger.info("Grades updated")
         return PronoteResult.Success(snapshot)

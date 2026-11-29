@@ -29,6 +29,7 @@ import com.pronote.clay.domain.SchoolSnapshot
 import com.pronote.clay.domain.GetPeriodsUseCase
 import com.pronote.clay.domain.GetSelectedPeriodUseCase
 import com.pronote.clay.domain.LoadPeriodUseCase
+import com.pronote.clay.domain.RememberPeriodUseCase
 import com.pronote.clay.domain.GetStudentUseCase
 import com.pronote.clay.domain.GetSubjectRowsUseCase
 import com.pronote.clay.domain.GetSubjectsUseCase
@@ -151,6 +152,7 @@ class AppContainer(context: Context) {
     val getPeriods = GetPeriodsUseCase(repository)
     val getSelectedPeriod = GetSelectedPeriodUseCase(repository)
     val loadPeriod = LoadPeriodUseCase(repository)
+    val rememberPeriod = RememberPeriodUseCase(repository)
     val getHistory = GetHistoryUseCase(repository)
 
     /**

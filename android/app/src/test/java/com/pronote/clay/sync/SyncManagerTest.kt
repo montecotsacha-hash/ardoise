@@ -87,6 +87,10 @@ class SyncManagerTest {
 
         override fun selectedPeriodId(accountId: String): String? = selectedPeriod
 
+        override fun rememberPeriod(accountId: String, periodId: String) {
+            selectedPeriod = periodId
+        }
+
         override suspend fun sync(accountId: String, periodId: String?): PronoteResult<SchoolSnapshot> {
             syncCount++
             lastSyncPeriod = periodId

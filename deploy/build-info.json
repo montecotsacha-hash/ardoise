@@ -1,15 +1,15 @@
 {
-  "version": "2.0.0",
-  "codename": "Écoute",
-  "versionCode": 32,
-  "bundle": "index-Big_XChE.js",
+  "version": "2.0.1",
+  "codename": "Traquet",
+  "versionCode": 33,
+  "bundle": "index-aO61OD07.js",
   "assetCount": 11,
-  "assetsSha256": "3cd2b8406523e0b23e615a182415863b636280d894f09810231a5cae2a36f5cd",
+  "assetsSha256": "ec6ff24b3af1773e912b098ff812c2fc27ae8fd2373074add7d5fb959da8b9f8",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.0.0",
-    "versionCode": 32,
+    "versionName": "2.0.1",
+    "versionCode": 33,
     "size": 13340504,
-    "sha256": "9b2f52463dddf77e4b552609c0bc403d25e1d78d63f98a142c0c3d5e97943ac2"
+    "sha256": "3e9ce90d36def78f60208f64de83889a0d62ba7f8a0ba93502bcbf060c032afa"
   }
 }

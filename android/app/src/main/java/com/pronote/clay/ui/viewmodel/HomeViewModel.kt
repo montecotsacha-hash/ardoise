@@ -272,6 +272,10 @@ class HomeViewModel(
         val accountId = container.activeAccountId() ?: return
         if (_selectedPeriod.value == periodId) return
         _selectedPeriod.value = periodId
+        // Le choix est retenu TOUT DE SUITE, avant le réseau : une synchro qui
+        // échoue (hors ligne, session morte) ne doit pas le faire disparaître
+        // au prochain lancement.
+        container.rememberPeriod.execute(accountId, periodId)
         viewModelScope.launch {
             val wasSuccess = _state.value as? HomeUiState.Success
             _state.value = if (wasSuccess != null) wasSuccess.copy(refreshing = true) else HomeUiState.Loading

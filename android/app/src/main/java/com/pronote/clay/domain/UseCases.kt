@@ -48,6 +48,15 @@ class GetSelectedPeriodUseCase(private val repository: PronoteRepository) {
     fun execute(accountId: String): String? = repository.selectedPeriodId(accountId)
 }
 
+/**
+ * Retient le trimestre choisi, sans réseau : le choix survit à un échec de
+ * chargement et au redémarrage.
+ */
+class RememberPeriodUseCase(private val repository: PronoteRepository) {
+    fun execute(accountId: String, periodId: String) =
+        repository.rememberPeriod(accountId, periodId)
+}
+
 /** Charge les notes d'un trimestre précis (sélecteur de période). */
 class LoadPeriodUseCase(private val repository: PronoteRepository) {
     suspend fun execute(accountId: String, periodId: String) =
