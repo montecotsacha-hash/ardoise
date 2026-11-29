@@ -3,6 +3,7 @@ package com.pronote.clay
 import android.Manifest
 import android.app.KeyguardManager
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -42,6 +43,9 @@ class MainActivity : ComponentActivity() {
     /** Thème et couleurs avec lesquels les widgets ont été dessinés la dernière fois. */
     private var widgetDark: Boolean? = null
     private var widgetDynamic: Boolean? = null
+
+    /** Le téléphone était-il en mode nuit au dernier dessin (thème « système ») ? */
+    private var widgetNight: Boolean? = null
 
     /** Device-credential fallback for Android 8 (API 26-27), without BiometricPrompt. */
     private val credentialLauncher =
@@ -115,12 +119,22 @@ class MainActivity : ComponentActivity() {
         val preferences = container.preferences.load()
         val dark = preferences.darkTheme
         val dynamic = preferences.dynamicColor
-        if (dark != widgetDark || dynamic != widgetDynamic) {
+        // Quand l'app suit le système, `darkTheme` reste nul : seul le mode
+        // nuit du téléphone distingue un basculement, et il changeait sans
+        // que les widgets soient redessinés.
+        val night = isNightMode()
+        val themeMoved = if (dark == null) night != widgetNight else dark != widgetDark
+        if (themeMoved || dynamic != widgetDynamic) {
             widgetDark = dark
             widgetDynamic = dynamic
+            widgetNight = night
             container.refreshWidgets()
         }
     }
+
+    private fun isNightMode(): Boolean =
+        resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
 
     override fun onStop() {
         super.onStop()

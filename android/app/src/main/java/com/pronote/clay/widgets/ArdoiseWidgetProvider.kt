@@ -119,7 +119,9 @@ abstract class ArdoiseWidgetProvider : AppWidgetProvider() {
             val container = (context.applicationContext as? PronoteApp)?.container ?: return null
 
             val accountId = container.activeAccountId()
-            val snapshot = accountId?.let { container.getCachedData.execute(it) }
+            // Même instantané que l'écran : celui du trimestre choisi. Lire le
+            // cache général affichait la moyenne d'un autre trimestre.
+            val snapshot = accountId?.let { container.currentSnapshot(it) }
             val average = container.calculateGeneralAverage.execute(snapshot)
             val preferences = container.preferences.load()
             // La courbe du widget est CELLE de l'app : historique fusionné de

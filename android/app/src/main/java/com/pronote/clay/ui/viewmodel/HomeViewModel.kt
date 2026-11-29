@@ -562,7 +562,7 @@ class HomeViewModel(
                 applyCurrentState(isOnline = false)
             }
             result.error != null -> {
-                val cached = container.getCachedData.execute(accountId)
+                val cached = container.currentSnapshot(accountId)
                 if (cached != null) {
                     // With local data available, a failed background sync is
                     // never a login failure: keep the dashboard usable and

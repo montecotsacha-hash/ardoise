@@ -131,7 +131,10 @@ class LocalDataSource(context: Context) {
     fun clearAccount(accountId: String) {
         val prefix = "snapshot.$accountId"
         val keys = prefs.all.keys.filter {
-            it.startsWith(prefix) ||
+            // `snapshot.<compte>` et `snapshot.<compte>.<trimestre>`, jamais
+            // `snapshot.<compte>autre` : un simple startsWith effaçait aussi le
+            // cache d'un second compte dont l'identifiant partageait le préfixe.
+            it == prefix || it.startsWith("$prefix.") ||
                 it == "periods.$accountId" ||
                 it == "period.$accountId" ||
                 it == "homework.$accountId" ||

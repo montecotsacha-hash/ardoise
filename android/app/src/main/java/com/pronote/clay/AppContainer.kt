@@ -25,6 +25,7 @@ import com.pronote.clay.domain.GetCachedWeekUseCase
 import com.pronote.clay.domain.GetGradesUseCase
 import com.pronote.clay.domain.GetHistoryUseCase
 import com.pronote.clay.domain.GetHomeworkUseCase
+import com.pronote.clay.domain.SchoolSnapshot
 import com.pronote.clay.domain.GetPeriodsUseCase
 import com.pronote.clay.domain.GetSelectedPeriodUseCase
 import com.pronote.clay.domain.LoadPeriodUseCase
@@ -151,6 +152,19 @@ class AppContainer(context: Context) {
     val getSelectedPeriod = GetSelectedPeriodUseCase(repository)
     val loadPeriod = LoadPeriodUseCase(repository)
     val getHistory = GetHistoryUseCase(repository)
+
+    /**
+     * Instantané que l'accueil, le bandeau d'erreur et les widgets doivent
+     * montrer : celui du trimestre choisi, avec repli sur le cache général
+     * quand ce trimestre n'a jamais été enregistré.
+     *
+     * Sans ce repli de période, un widget — ou le bandeau affiché après un
+     * échec de synchro — montrait les notes du trimestre précédent pendant que
+     * l'app affichait le trimestre choisi : deux moyennes pour le même compte.
+     */
+    fun currentSnapshot(accountId: String): SchoolSnapshot? =
+        getCachedData.execute(accountId, getSelectedPeriod.execute(accountId))
+            ?: getCachedData.execute(accountId)
 
     /**
      * The single account on this device. A multi-profile build would replace this
