@@ -17,6 +17,7 @@ android/local.properties
 
 # Sorties de build Android : artefacts regeneres a chaque compilation
 android/app/build/
+android/build/
 android/.gradle/
 *.class
 
