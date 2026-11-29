@@ -53,7 +53,10 @@ response=$(curl -fsS -X PUT \
   -H "Authorization: Bearer $token" \
   --data-binary @"$apk" \
   "$site/api/apk?name=Ardoise.apk&versionName=$version&versionCode=$code") || {
-  echo "::error::envoi refusé par $site/api/apk" >&2
+  # 403 = le jeton présenté n'est pas celui du site. En CI c'est presque
+  # toujours SITE_UPLOAD_TOKEN qui a été saisi avec une valeur approchante
+  # (guillemets, espace, ancien jeton) : le dire évite de chercher une panne.
+  echo "::error::envoi refusé par $site/api/apk (401/403 = jeton refusé : SITE_UPLOAD_TOKEN doit être exactement le contenu de .site-upload-token)" >&2
   exit 1
 }
 printf '%s\n' "$response"
