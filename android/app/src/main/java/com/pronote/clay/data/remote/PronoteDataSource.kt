@@ -150,6 +150,12 @@ interface PronoteDataSource {
         schoolUrl: String,
         username: String,
         password: String,
+        /**
+         * Identité d'appareil déjà connue du coffre. Le jeton mobile est lié à
+         * elle : en changer sans en obtenir un nouveau faisait refuser le jeton
+         * dès la relance suivante.
+         */
+        deviceUuid: String? = null,
     ): PronoteResult<PronoteAuthResult>
 
     suspend fun restoreSession(
@@ -220,8 +226,9 @@ class PronoteCompatibilityLayer(private val source: PronoteDataSource) {
         schoolUrl: String,
         username: String,
         password: String,
+        deviceUuid: String? = null,
     ): PronoteResult<PronoteAuthResult> = guard {
-        source.authenticate(schoolUrl, username, password)
+        source.authenticate(schoolUrl, username, password, deviceUuid)
     }
 
     suspend fun restoreSession(

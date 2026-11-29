@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `1.6.17` — « Bitture » — 29 novembre 2026 : un trimestre encore sans note ne bloque plus l'application — la carte de moyenne, seul accès au menu des périodes, disparaissait avec la moyenne ; elle cède la place à une carte « Aucune note dans ce trimestre » qui rouvre le menu. La session Pronote survit à la fermeture de l'application : le jeton mobile était gardé alors que l'identité d'appareil changeait, donc chaque relance repassait par un mot de passe — et les tentatives accumulées faisaient bloquer le compte. Quand la session ne peut plus être rétablie, un bouton « Se reconnecter » relance la reconnexion ou ouvre le formulaire prérempli, au lieu de laisser un écran sans issue.
 - `1.6.16` — « Étrave » — 29 novembre 2026 : le cahier de textes montre enfin les devoirs — la plage de semaines partait dans une chaîne littérale que Pronote ignorait, et l'écran restait vide ; la lecture accepte désormais toutes les formes de réponse et retombe sur l'année écoulée quand la numérotation des semaines diffère. L'accueil s'allège : les capsules de trimestre cèdent la place à un menu qui monte avec un rebond quand on touche la moyenne, et le sélecteur d'évolution devient quatre onglets dont le trait glisse.
 - `1.6.15` — « Étambot » — 28 novembre 2026 : le cahier de textes arrive dans une quatrième section « Travail » — devoirs et leçons de la veille aux quinze prochains jours, lus une seule fois puis gardés hors ligne — et l'accueil affiche les absences et retards du trimestre. Un widget « Aujourd'hui » montre les cours du jour sans ouvrir l'application. Les alertes de notes disent enfin leur état réel — permission, canal muet, dernier envoi daté — avec un bouton pour en recevoir une tout de suite. Les données s'exportent dans un fichier chiffré (AES-256-GCM, phrase secrète) et se restaurent sur un autre téléphone, sans jamais y mettre les identifiants. Un réglage « Réduire les animations » et des cibles tactiles de 48 dp rendent l'app plus confortable, et le site raconte les nouveautés version par version.
 - `1.6.14` — « Pli » — 28 novembre 2026 : le déplacement des blocs du tableau de bord est enfin fluide. Le bloc tenu reste collé au doigt, même quand la liste change d'ordre sous lui — plus de saut, plus de retour en arrière une image sur deux, et le défilement suit le doigt quand on atteint un bord. Dès qu'un bloc est maintenu, tous les autres tremblent légèrement, comme les applications sur un écran d'accueil iOS, et un appui long sur un bloc très haut ne le fait plus enjamber plusieurs places d'un coup.
@@ -33,5 +34,4 @@ la navigation et au papier — rien de plus.
 
 ## Liste de réserve (noms pas encore utilisés)
 
-- `Bitture`
 - `Vergue`

@@ -74,12 +74,12 @@ class SyncManagerTest {
             password: String,
         ): PronoteResult<PronoteSession> = PronoteResult.Failure(PronoteError.InvalidCredentials)
 
-        override suspend fun refreshSession(accountId: String): PronoteSession? {
+        override suspend fun refreshSession(accountId: String, force: Boolean): PronoteSession? {
             restoreCount++
             return restoredSession
         }
 
-        override fun getCachedSnapshot(accountId: String): SchoolSnapshot? = current
+        override fun getCachedSnapshot(accountId: String, periodId: String?): SchoolSnapshot? = current
 
         override fun availablePeriods(accountId: String) = emptyList<com.pronote.clay.domain.PeriodOption>()
 

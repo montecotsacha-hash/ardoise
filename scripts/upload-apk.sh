@@ -72,3 +72,35 @@ for expected in "\"versionName\":\"$version\"" "\"versionCode\":$code" \
 done
 
 echo "[apk] /version.json annonce $version (versionCode $code), $size octets, sha256 $sha"
+
+# 4. L'empreinte du build part avec le binaire. Sans elle, /build-info.json
+#    restait celui du dernier déploiement de la page : après chaque release, le
+#    site semblait servir un deploy/ périmé jusqu'à un redéploiement manuel.
+stamp=deploy/build-info.json
+[ -f "$stamp" ] || {
+  echo "::error::$stamp absent : relancez scripts/deploy-site.sh" >&2
+  exit 1
+}
+compact() { tr -d '[:space:]'; }
+
+echo "[apk] dépôt de l'empreinte de $stamp"
+if stamp_response=$(curl -fsS -X PUT \
+  -H "Authorization: Bearer $token" \
+  -H 'content-type: application/json' \
+  --data-binary @"$stamp" \
+  "$site/api/build-info"); then
+  printf '%s\n' "$stamp_response"
+  served=$(curl -fsS -H 'cache-control: no-cache' "$site/build-info.json") || {
+    echo "::error::/build-info.json injoignable après le dépôt" >&2
+    exit 1
+  }
+  if [ "$(printf '%s' "$served" | compact)" != "$(compact <"$stamp")" ]; then
+    echo "::error::/build-info.json servi ne correspond pas à $stamp" >&2
+    exit 1
+  fi
+  echo "[apk] /build-info.json servi = $stamp"
+else
+  # Worker antérieur à /api/build-info : le site reste utilisable, l'empreinte
+  # publique retombe sur l'asset du dernier déploiement.
+  echo "::warning::$site/api/build-info absent : /build-info.json reste celui du dernier déploiement" >&2
+fi

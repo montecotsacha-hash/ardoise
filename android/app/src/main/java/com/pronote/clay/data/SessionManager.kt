@@ -20,10 +20,22 @@ import com.pronote.clay.domain.PronoteSession
 class SessionManager(
     private val connector: PronoteCompatibilityLayer,
     private val vault: SecureCredentialsManager,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
+
+    /**
+     * Dernière tentative par mot de passe, par compte.
+     *
+     * PRONOTE compte chaque connexion et suspend temporairement le compte
+     * au-delà d'un seuil : rejouer le mot de passe à chaque écran ou à chaque
+     * synchro de fond faisait afficher « trop de tentatives » dès la première
+     * tentative de l'utilisateur.
+     */
+    private val lastPasswordAttempt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     fun save(accountId: String, credentials: SecureCredentialsManager.StoredCredentials) {
         vault.save(accountId, credentials)
+        lastPasswordAttempt.remove(accountId)
     }
 
     fun load(accountId: String): SecureCredentialsManager.StoredCredentials? = vault.load(accountId)
@@ -49,7 +61,15 @@ class SessionManager(
      * net that makes every future session loss self-healing, so it is never
      * downgraded to null while the account remains active.
      */
-    suspend fun restoreSession(accountId: String): PronoteResult<PronoteSession> {
+    /**
+     * @param force geste explicite de l'utilisateur (« Se reconnecter ») : il
+     * ignore la fenêtre anti-rafale du mot de passe. La laisser s'appliquer à
+     * une reconnexion demandée rendait le bouton sans effet pendant cinq minutes.
+     */
+    suspend fun restoreSession(
+        accountId: String,
+        force: Boolean = false,
+    ): PronoteResult<PronoteSession> {
         val stored = vault.load(accountId) ?: return PronoteResult.Failure(PronoteError.SessionExpired)
 
         var lastFailure: PronoteError? = null
@@ -81,8 +101,15 @@ class SessionManager(
             }
         }
 
-        stored.password?.let { password ->
-            val reauth = connector.authenticate(stored.schoolUrl, stored.username, password)
+        stored.password?.takeIf { force || canTryPassword(accountId) }?.let { password ->
+            lastPasswordAttempt[accountId] = clock()
+            // L'uuid du coffre, pas un nouveau : le jeton lié reste valable.
+            val reauth = connector.authenticate(
+                stored.schoolUrl,
+                stored.username,
+                password,
+                stored.deviceUuid,
+            )
             when (reauth) {
                 is PronoteResult.Success -> return commit(accountId, stored, reauth.value)
                 is PronoteResult.Failure -> lastFailure = reauth.error
@@ -106,15 +133,22 @@ class SessionManager(
         stored: SecureCredentialsManager.StoredCredentials,
         auth: PronoteAuthResult,
     ): PronoteResult<PronoteSession> {
+        val minted = auth.token.takeIf { it.isNotBlank() }
+        // Un jeton n'est valable que pour l'identité d'appareil qui l'a obtenu.
+        // Garder l'ancien jeton en changeant d'uuid (l'ancien code le faisait)
+        // le faisait refuser dès la relance suivante : l'app retombait sur un
+        // login par mot de passe à chaque ouverture, jusqu'au blocage du compte.
+        val sameDevice = auth.deviceUuid == null || auth.deviceUuid == stored.deviceUuid
         vault.save(
             accountId,
             stored.copy(
-                token = auth.token.takeIf { it.isNotBlank() } ?: stored.token,
+                token = minted ?: stored.token.takeIf { sameDevice },
                 schoolName = auth.schoolName,
                 expiresAt = auth.expiresAt,
                 deviceUuid = auth.deviceUuid ?: stored.deviceUuid,
             ),
         )
+        lastPasswordAttempt.remove(accountId)
         return PronoteResult.Success(
             PronoteSession(
                 token = auth.token,
@@ -126,10 +160,22 @@ class SessionManager(
         )
     }
 
+    /**
+     * Le mot de passe n'est rejoué qu'une fois par fenêtre : entre-temps le
+     * jeton mobile (tournant, donc à jour après chaque reconnexion) suffit.
+     */
+    private fun canTryPassword(accountId: String): Boolean {
+        val last = lastPasswordAttempt[accountId] ?: return true
+        return clock() - last >= PASSWORD_RETRY_WINDOW_MS
+    }
+
     /** Attempt a refresh; null when the session cannot be salvaged. */
-    suspend fun refreshSession(accountId: String): PronoteSession? =
-        when (val result = restoreSession(accountId)) {
+    suspend fun refreshSession(accountId: String, force: Boolean = false): PronoteSession? =
+        when (val result = restoreSession(accountId, force)) {
             is PronoteResult.Success -> result.value
             is PronoteResult.Failure -> null
         }
 }
+
+/** Fenêtre minimale entre deux tentatives par mot de passe. */
+private const val PASSWORD_RETRY_WINDOW_MS = 5 * 60_000L

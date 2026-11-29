@@ -12,6 +12,14 @@ name: Release APK signé
 #   ANDROID_KEYSTORE_PASSWORD  storePassword de keystore.properties
 #   ANDROID_KEY_ALIAS          keyAlias de keystore.properties
 #   ANDROID_KEY_PASSWORD       keyPassword de keystore.properties
+#   SITE_UPLOAD_TOKEN          valeur de .site-upload-token (dépôt de l'APK sur
+#                              le site ; absente, le dépôt reste aligné mais le
+#                              site garde l'ancien binaire)
+#
+# Après publication, le workflow aligne lui-même le dépôt sur l'artefact qu'il
+# vient d'attacher (public/Ardoise.apk, PUBLICATION.md, deploy/build-info.json)
+# et pousse ce commit sur `main` : plus de second commit manuel, et le site ne
+# peut plus annoncer l'empreinte d'un build local.
 on:
   push:
     tags:
@@ -36,6 +44,9 @@ jobs:
       JAVA_HOME: ${{ github.workspace }}/.android-tc/jdk
       ANDROID_HOME: ${{ github.workspace }}/.android-tc/sdk
       ANDROID_SDK_ROOT: ${{ github.workspace }}/.android-tc/sdk
+      # Lu au niveau du job pour pouvoir conditionner l'étape de dépôt : le
+      # contexte `secrets` n'est pas disponible dans un `if` d'étape.
+      SITE_UPLOAD_TOKEN: ${{ secrets.SITE_UPLOAD_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -125,3 +136,52 @@ jobs:
             dist/Ardoise.apk
             dist/Ardoise.aab
             dist/SHA256SUMS.txt
+
+      # ---- alignement automatique sur l'artefact publié -------------------
+      #
+      # On relit la release au lieu de réutiliser dist/ : ce qui compte est le
+      # fichier réellement téléchargeable, pas la sortie Gradle de la machine
+      # qui a déclenché le tag.
+      - name: Relire les artefacts publiés
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf dist/release
+          mkdir -p dist/release
+          gh release download "$TAG" --dir dist/release --clobber \
+            --pattern Ardoise.apk --pattern Ardoise.aab --pattern SHA256SUMS.txt
+
+      # Le commit se pose sur `main`, pas sur le tag : il n'altère pas la
+      # release, il aligne le dépôt et le site qui la servent.
+      - name: Se placer sur la tête de main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          git checkout -B align-release FETCH_HEAD
+
+      - name: Aligner le dépôt sur l'artefact CI
+        run: bash scripts/align-release.sh dist/release/Ardoise.apk dist/release/SHA256SUMS.txt
+
+      - name: Pousser l'alignement sur main
+        run: |
+          set -euo pipefail
+          paths="public/Ardoise.apk PUBLICATION.md deploy/build-info.json deploy/assets/build-info.json"
+          if git diff --quiet -- $paths; then
+            echo "déjà aligné sur $TAG : rien à committer"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $paths
+          git commit -m "Aligne le site sur l'APK de la release $TAG"
+          git push origin HEAD:main
+
+      - name: Déposer l'APK et son empreinte sur le site
+        if: env.SITE_UPLOAD_TOKEN != ''
+        run: bash scripts/upload-apk.sh
+
+      - name: Signaler le jeton d'upload absent
+        if: env.SITE_UPLOAD_TOKEN == ''
+        run: |
+          echo "::warning::SITE_UPLOAD_TOKEN absent : le dépôt et PUBLICATION.md sont alignés sur $TAG, mais le site sert encore l'ancien APK. Ajoutez le secret (valeur de .site-upload-token) pour terminer l'automatisation."

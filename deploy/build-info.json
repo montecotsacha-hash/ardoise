@@ -1,15 +1,15 @@
 {
-  "version": "1.6.16",
-  "codename": "Étrave",
-  "versionCode": 29,
-  "bundle": "index-D7SfXvVP.js",
+  "version": "1.6.17",
+  "codename": "Bitture",
+  "versionCode": 30,
+  "bundle": "index-Cy3ciGvZ.js",
   "assetCount": 11,
-  "assetsSha256": "baaa1d3168618678d0185171a67979a8e7bfd1f42ffad1c70470bbdfe0f877c5",
+  "assetsSha256": "b3358c888788557ac4d2e4e930ac46860f422cd71871ec6a16ae15578b3225c5",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "1.6.16",
-    "versionCode": 29,
-    "size": 13324124,
-    "sha256": "c5ad1bf80fb037104898b54bced37874fbc561b11e16bc268922e0a2703e6c79"
+    "versionName": "1.6.17",
+    "versionCode": 30,
+    "size": 13340508,
+    "sha256": "431da02be79b77d94af896d8eaffa106cd78bb3c7455c3e9a473c38daaa8f70a"
   }
 }

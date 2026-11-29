@@ -59,6 +59,8 @@ sealed interface HomeUiState {
         val subjects: List<SubjectRow> = emptyList(),
         val message: String,
         val hint: String? = null,
+        /** La session doit être rétablie : l'écran propose « Se reconnecter ». */
+        val sessionExpired: Boolean = false,
     ) : HomeUiState
 
     data class Error(
@@ -280,8 +282,10 @@ class HomeViewModel(
                 }
                 is PronoteResult.Failure -> {
                     // On garde l'écran utilisable et on le dit ; le cache du
-                    // trimestre reste affiché s'il existe.
-                    val cached = container.getCachedData.execute(accountId)
+                    // trimestre DEMANDÉ reste affiché s'il existe. Lire le cache
+                    // générique affichait la moyenne du trimestre précédent sous
+                    // le nouveau libellé : elle semblait ne jamais bouger.
+                    val cached = container.getCachedData.execute(accountId, periodId)
                     _state.value = if (cached != null) {
                         HomeUiState.SyncIssue(
                             snapshot = cached,
@@ -289,6 +293,7 @@ class HomeViewModel(
                             subjects = container.getSubjectRows.execute(cached),
                             message = result.error.userMessage,
                             hint = result.error.hint,
+                            sessionExpired = isSessionProblem(result.error),
                         )
                     } else {
                         HomeUiState.Error(
@@ -392,7 +397,11 @@ class HomeViewModel(
             return
         }
 
-        val cached = container.getCachedData.execute(accountId)
+        // Le cache du trimestre sélectionné d'abord, le dernier instantané
+        // ensuite (premier lancement après mise à jour, période jamais vue).
+        val periodId = container.getSelectedPeriod.execute(accountId)
+        val cached = container.getCachedData.execute(accountId, periodId)
+            ?: container.getCachedData.execute(accountId)
         if (cached == null) {
             _state.value = HomeUiState.Unauthenticated
             return
@@ -409,9 +418,70 @@ class HomeViewModel(
                 refreshAttendance(accountId)
                 sync(force = false)
             } else {
-                applyCurrentState(container.networkMonitor.isOnline())
+                showSessionBanner(accountId)
             }
         }
+    }
+
+    /**
+     * Session impossible à rétablir alors que le téléphone est en ligne.
+     *
+     * Afficher le cache comme si de rien n'était laissait l'utilisateur avec des
+     * données figées et aucun moyen de se reconnecter : le bandeau porte
+     * maintenant une action, et le formulaire reste à un appui.
+     */
+    private fun showSessionBanner(accountId: String) {
+        val online = container.networkMonitor.isOnline()
+        val periodId = container.getSelectedPeriod.execute(accountId)
+        val cached = container.getCachedData.execute(accountId, periodId)
+            ?: container.getCachedData.execute(accountId)
+        if (!online || cached == null) {
+            applyCurrentState(online)
+            return
+        }
+        _state.value = HomeUiState.SyncIssue(
+            snapshot = cached,
+            average = container.calculateGeneralAverage.execute(cached),
+            subjects = container.getSubjectRows.execute(cached),
+            message = PronoteError.SessionExpired.userMessage,
+            hint = PronoteError.SessionExpired.hint,
+            sessionExpired = true,
+        )
+    }
+
+    /** Une erreur qui se règle en se reconnectant, pas en attendant. */
+    private fun isSessionProblem(error: PronoteError?): Boolean =
+        error is PronoteError.SessionExpired ||
+            error is PronoteError.InvalidCredentials ||
+            error is PronoteError.CaptchaRequired
+
+    /**
+     * « Se reconnecter » : on retente d'abord la chaîne silencieuse (jeton
+     * tournant, puis mot de passe) sans tenir compte de l'anti-rafale — c'est un
+     * geste de l'utilisateur, pas une synchro de fond. Si le compte refuse
+     * encore, le formulaire s'ouvre prérempli : plus d'écran sans issue.
+     */
+    fun reconnect() {
+        val accountId = container.activeAccountId() ?: return
+        viewModelScope.launch {
+            setRefreshing(true)
+            val restored = container.refreshSession.execute(accountId, force = true)
+            if (restored != null) {
+                sessionValid = true
+                sync(force = true)
+                return@launch
+            }
+            sessionValid = false
+            openLogin(accountId)
+        }
+    }
+
+    /** Ouvre le formulaire avec l'établissement et l'identifiant du compte. */
+    private fun openLogin(accountId: String) {
+        container.storedLogin(accountId)?.let { (schoolUrl, username) ->
+            _loginDraft.value = LoginDraft(schoolUrl = schoolUrl, username = username)
+        }
+        _state.value = HomeUiState.Unauthenticated
     }
 
     fun refresh() {
@@ -484,6 +554,7 @@ class HomeViewModel(
                         subjects = container.getSubjectRows.execute(cached),
                         message = result.error,
                         hint = result.errorHint,
+                        sessionExpired = isSessionProblem(result.errorType),
                     )
                 } else {
                     _state.value = HomeUiState.Error(
@@ -541,7 +612,10 @@ class HomeViewModel(
 
     private fun applyCurrentState(isOnline: Boolean) {
         val accountId = container.activeAccountId()
-        val snapshot = accountId?.let { container.getCachedData.execute(it) }
+        val snapshot = accountId?.let { id ->
+            container.getCachedData.execute(id, container.getSelectedPeriod.execute(id))
+                ?: container.getCachedData.execute(id)
+        }
 
         _state.value = when {
             snapshot == null -> HomeUiState.Unauthenticated

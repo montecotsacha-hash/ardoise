@@ -65,9 +65,17 @@ interface PronoteRepository {
         password: String,
     ): PronoteResult<PronoteSession>
 
-    suspend fun refreshSession(accountId: String): PronoteSession?
+    /** @param force reconnexion demandée par l'utilisateur (ignore l'anti-rafale). */
+    suspend fun refreshSession(accountId: String, force: Boolean = false): PronoteSession?
 
-    fun getCachedSnapshot(accountId: String): SchoolSnapshot?
+    /**
+     * Instantané mémorisé, par défaut celui du dernier trimestre synchronisé.
+     *
+     * Avec [periodId], c'est le cache de CE trimestre : sans lui, un changement
+     * de trimestre sans réseau réaffichait la moyenne du trimestre précédent
+     * sous le nouveau libellé — la moyenne semblait ne jamais bouger.
+     */
+    fun getCachedSnapshot(accountId: String, periodId: String? = null): SchoolSnapshot?
 
     /**
      * Récupère les notes. [periodId] choisit un trimestre précis ; null garde
@@ -132,8 +140,8 @@ class PronoteRepositoryImpl(
 ) : PronoteRepository {
 
     /** Cache-first: the caller renders this immediately, before any network. */
-    override fun getCachedSnapshot(accountId: String): SchoolSnapshot? =
-        local.loadSnapshot(accountId)
+    override fun getCachedSnapshot(accountId: String, periodId: String?): SchoolSnapshot? =
+        local.loadSnapshot(accountId, periodId)
 
     override suspend fun login(
         accountId: String,
@@ -186,8 +194,8 @@ class PronoteRepositoryImpl(
         return PronoteResult.Success(session)
     }
 
-    override suspend fun refreshSession(accountId: String): PronoteSession? =
-        sessions.refreshSession(accountId)
+    override suspend fun refreshSession(accountId: String, force: Boolean): PronoteSession? =
+        sessions.refreshSession(accountId, force)
 
     override fun availablePeriods(accountId: String): List<com.pronote.clay.domain.PeriodOption> =
         local.loadPeriods(accountId)
@@ -576,8 +584,14 @@ class PronoteRepositoryImpl(
     }
 }
 
-/** Reconnexions silencieuses tentées à l'intérieur d'une même collecte. */
-private const val MAX_SILENT_RECOVERIES = 3
+/**
+ * Reconnexions silencieuses tentées à l'intérieur d'une même collecte.
+ *
+ * Une seule : chaque reconnexion est une connexion comptée par PRONOTE. Les
+ * trois essais d'avant, empilés avec ceux du SyncManager, transformaient une
+ * session morte en rafale de connexions — et en blocage du compte.
+ */
+private const val MAX_SILENT_RECOVERIES = 1
 
 /** Pause qui grandit entre deux reconnexions (anti-rafale côté serveur). */
 private const val SILENT_RECOVERY_PAUSE_MS = 250L

@@ -17,7 +17,7 @@ import java.util.Locale
  *  - unreachable host -> PronoteUnavailable
  *  - "captcha" in URL -> CaptchaRequired
  */
-class FakePronoteDataSource : PronoteDataSource {
+open class FakePronoteDataSource : PronoteDataSource {
 
     override val strategy: String = "Données de démonstration"
 
@@ -105,6 +105,7 @@ class FakePronoteDataSource : PronoteDataSource {
         schoolUrl: String,
         username: String,
         password: String,
+        deviceUuid: String?,
     ): PronoteResult<PronoteAuthResult> {
         delay(550)
         if (!schoolUrl.startsWith("http")) return PronoteResult.Failure(PronoteError.InvalidPronoteUrl)

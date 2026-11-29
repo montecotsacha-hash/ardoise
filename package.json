@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "deploy:site": "bash scripts/deploy-site.sh",
     "check:deploy": "bash scripts/deploy-site.sh --check-only",
+    "align:release": "bash scripts/align-release.sh",
     "upload:apk": "bash scripts/upload-apk.sh",
     "verify:site": "bash scripts/verify-site.sh"
   },

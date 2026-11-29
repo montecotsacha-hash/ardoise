@@ -158,7 +158,7 @@ fun HomeScreen(
     // Un trimestre sans note n'est pas une erreur : on le dit plutôt que de
     // laisser croire que la connexion a échoué.
     val periodEmptyHint = if (periods.size > 1) {
-        "Aucune note dans ce trimestre : touche la moyenne pour changer de période."
+        "Aucune note dans ce trimestre : touche le trimestre pour en changer."
     } else null
 
     // La note ouverte dans la fiche du bas. La liste ne montre que l'essentiel :
@@ -169,6 +169,14 @@ fun HomeScreen(
     // pour un choix qu'on fait une fois par trimestre. Il vit désormais dans
     // un menu ouvert par un appui sur la moyenne.
     var periodMenuOpen by remember { mutableStateOf(false) }
+
+    // Nul quand l'établissement n'expose qu'une période : il n'y a rien à
+    // choisir, et une flèche qui n'ouvre rien serait un mensonge.
+    val openPeriodMenu: (() -> Unit)? = if (periods.size > 1) {
+        { periodMenuOpen = true }
+    } else {
+        null
+    }
 
     // ---- blocs déplaçables ------------------------------------------------
     //
@@ -241,6 +249,7 @@ fun HomeScreen(
                 offline = offline != null,
                 issue = issue,
                 error = error,
+                onReconnect = viewModel::reconnect,
             )
 
             blocks.forEach { id ->
@@ -263,7 +272,7 @@ fun HomeScreen(
                             attendance = attendance,
                             periodLabel = periods.firstOrNull { it.id == selectedPeriod }?.name,
                             periodEmptyHint = periodEmptyHint,
-                            onPeriodClick = { if (periods.size > 1) periodMenuOpen = true },
+                            onPeriodClick = openPeriodMenu,
                             onSelectGrade = { selectedGrade = it },
                         )
                     }
@@ -456,9 +465,14 @@ private fun HomeBlock(
                     onPeriodClick = onPeriodClick,
                 )
             } else {
-                ClayEmptyState(
-                    "Pas encore de moyenne",
-                    periodEmptyHint ?: "Connecte-toi et lance une synchronisation.",
+                // Un trimestre sans note ne doit pas emporter le seul accès au
+                // sélecteur : l'état vide remplaçait la carte de moyenne, et
+                // l'utilisateur restait prisonnier d'un trimestre vide.
+                PeriodEmptyCard(
+                    periodLabel = periodLabel,
+                    hint = periodEmptyHint
+                        ?: "Connecte-toi et lance une synchronisation.",
+                    onClick = onPeriodClick,
                 )
             }
             Spacer(Modifier.height(ClayDimens.SectionGap))
@@ -600,6 +614,7 @@ private fun HomeStatusBanners(
     offline: Boolean,
     issue: HomeUiState.SyncIssue?,
     error: HomeUiState.Error?,
+    onReconnect: () -> Unit,
 ) {
     if (!online || offline) {
         ClayReveal(index = 1) { OfflineBanner(snapshot) }
@@ -609,6 +624,10 @@ private fun HomeStatusBanners(
         ClayReveal(index = 1) {
             Column {
                 ClayErrorBox(message = issue.message, hint = issue.hint)
+                if (issue.sessionExpired) {
+                    Spacer(Modifier.height(10.dp))
+                    ClayButton(text = "Se reconnecter", onClick = onReconnect)
+                }
                 Spacer(Modifier.height(14.dp))
             }
         }
@@ -800,6 +819,74 @@ private fun OfflineBanner(snapshot: SchoolSnapshot?) {
                 "Hors ligne — données du " + formatTimestamp(snapshot?.fetchedAt),
                 style = MaterialTheme.typography.bodyMedium,
             )
+        }
+    }
+}
+
+/**
+ * Trimestre sans note : la carte de moyenne disparaît, mais le choix de la
+ * période doit rester accessible.
+ *
+ * Avant, l'état vide remplaçait la carte — seul bouton du sélecteur de
+ * trimestre — et l'utilisateur restait prisonnier du trimestre vide jusqu'à la
+ * fin de l'année. Cette carte porte le nom de la période et rouvre le menu.
+ */
+@Composable
+private fun PeriodEmptyCard(
+    periodLabel: String?,
+    hint: String,
+    onClick: (() -> Unit)?,
+) {
+    ClaySurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick == null) {
+                    Modifier
+                } else {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onClick,
+                    )
+                },
+            ),
+        depth = 8.dp,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(ClayDimens.CardPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        (periodLabel ?: "Période").uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        letterSpacing = 1.sp,
+                    )
+                    if (onClick != null) {
+                        Spacer(Modifier.width(2.dp))
+                        Icon(
+                            Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Changer de période",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Aucune note dans ce trimestre",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

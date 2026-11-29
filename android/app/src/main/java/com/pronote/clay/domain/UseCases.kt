@@ -24,7 +24,13 @@ class LogoutUseCase(private val repository: PronoteRepository) {
 }
 
 class GetCachedDataUseCase(private val repository: PronoteRepository) {
-    fun execute(accountId: String): SchoolSnapshot? = repository.getCachedSnapshot(accountId)
+    /**
+     * [periodId] restreint la lecture au cache de ce trimestre : c'est ce qui
+     * empêche un changement de trimestre hors ligne d'afficher la moyenne du
+     * trimestre précédent.
+     */
+    fun execute(accountId: String, periodId: String? = null): SchoolSnapshot? =
+        repository.getCachedSnapshot(accountId, periodId)
 }
 
 class SyncPronoteUseCase(private val repository: PronoteRepository) {
@@ -93,7 +99,9 @@ class GetCachedWeekUseCase(private val repository: PronoteRepository) {
 }
 
 class RefreshSessionUseCase(private val repository: PronoteRepository) {
-    suspend fun execute(accountId: String) = repository.refreshSession(accountId)
+    /** [force] vient d'un geste de l'utilisateur : il court-circuite l'anti-rafale. */
+    suspend fun execute(accountId: String, force: Boolean = false) =
+        repository.refreshSession(accountId, force)
 }
 
 class DeleteLocalDataUseCase(private val repository: PronoteRepository) {

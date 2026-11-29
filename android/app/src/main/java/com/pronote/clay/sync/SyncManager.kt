@@ -37,6 +37,8 @@ class SyncManager(
         val skipped: SkipReason? = null,
         val error: String? = null,
         val errorHint: String? = null,
+        /** Erreur typée : l'interface sait ainsi proposer « Se reconnecter ». */
+        val errorType: PronoteError? = null,
     )
 
     enum class SkipReason { OFFLINE, RECENT, BUSY }
@@ -88,6 +90,7 @@ class SyncManager(
                 ok = false,
                 error = authBlockedError.userMessage,
                 errorHint = authBlockedError.hint,
+                errorType = authBlockedError,
             )
         }
 
@@ -105,12 +108,10 @@ class SyncManager(
         // Un jeton refusé (InvalidCredentials) est traité comme une session
         // expirée : le coffre sait refabriquer la session avec le mot de passe,
         // donc « identifiants incorrects » ne doit pas s'afficher pour ça.
-        // La session ne doit JAMAIS mourir : chaque refus passager (jeton
-        // invalidé par un autre appareil, purge côté serveur, identifiants
-        // refusés sur un jeton périmé) déclenche une reconnexion silencieuse
-        // puis une nouvelle collecte, plusieurs fois de suite. On ne renonce
-        // qu'après plusieurs essais, et même alors rien n'est effacé : le
-        // mot de passe reste dans le coffre pour la synchro suivante.
+        // Une reconnexion silencieuse au maximum, puis une nouvelle collecte.
+        // Empiler les essais (ici et dans le dépôt) faisait plusieurs
+        // connexions par synchro — exactement ce que PRONOTE sanctionne.
+        // Rien n'est effacé : le jeton et le mot de passe restent au coffre.
         var attempts = 0
         while (attempts < SILENT_RECONNECTS) {
             val failure = result as? PronoteResult.Failure ?: break
@@ -145,6 +146,7 @@ class SyncManager(
                     nextAverage = previousAverage,
                     error = result.error.userMessage,
                     errorHint = result.error.hint,
+                    errorType = result.error,
                 )
             }
             is PronoteResult.Success -> {
@@ -188,7 +190,12 @@ class SyncManager(
         const val THROTTLE_BACKOFF_MS = 30 * 60 * 1000L
 
         /** Reconnexions silencieuses tentées avant de rendre la main. */
-        const val SILENT_RECONNECTS = 3
+        /**
+         * Une seule reconnexion par synchro : chaque tentative est une
+         * connexion que PRONOTE compte. Les boucles empilées (ici et dans le
+         * dépôt) déclenchaient le « trop de tentatives » et le blocage.
+         */
+        const val SILENT_RECONNECTS = 1
 
         /** Pause qui grandit entre deux reconnexions (anti-rafale). */
         const val RECONNECT_PAUSE_MS = 400L

@@ -40,21 +40,35 @@ un compte Play public personnel gratuit :
 | Élément                     | Valeur                                                                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------ |
 | `applicationId`             | `com.pronote.clay`                                                                         |
-| Version                     | 1.6.16 « Étrave » (versionCode 29)                                                       |
+| Version                     | 1.6.17 « Bitture » (versionCode 30)                                                      |
 | Android minimum / cible     | API 26 (8.0) / API 35                                                                      |
-| APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `c5ad1bf80fb037104898b54bced37874fbc561b11e16bc268922e0a2703e6c79` |
-| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `fea4c1be5b2f49edbe086a367b2afb23b9ab8efd8613724207b1350c6a4a4b32` |
+| APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `431da02be79b77d94af896d8eaffa106cd78bb3c7455c3e9a473c38daaa8f70a` |
+| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `7aa9f1a6a28c5217d751ae493b64b1386001728b8c371ea1008e2d7198a7091b` |
 | Clé d'upload                | `android/app/upload-keystore.jks` (RSA 4096, valable 30 ans, créée le 14/11/2026), hors git |
 | Mots de passe de la clé     | `android/app/keystore.properties`, hors git                                                |
 | Captures d'écran            | `screenshots/app/` — captures réelles de l'app sur émulateur 720×1560 (Play, magasins, Github) |
 | Page de téléchargement      | <https://ardoise.freebuff.page>                                                            |
 
 Note : la page publique sert **exactement** l'APK de la release GitHub —
-`/version.json` annonce `versionCode` 29 et l'empreinte du fichier téléchargé
-est celle de `SHA256SUMS.txt`. Cette empreinte est aussi consignée dans
-`deploy/build-info.json` : un `deploy/` périmé est refusé avant l'envoi
-(`bun run check:deploy`) et un déploiement incohérent fait échouer
-`bun run verify:site`.
+`/version.json` annonce `versionCode` 30 et l'empreinte du fichier téléchargé
+est celle de `SHA256SUMS.txt`.
+
+Cet alignement est automatique. À chaque tag `v*`, le workflow
+« Release APK signé » relit la release qu'il vient de créer, vérifie
+`SHA256SUMS.txt`, puis :
+
+1. `scripts/align-release.sh` remplace `public/Ardoise.apk` par l'artefact
+   publié et réécrit les empreintes de ce fichier et de `deploy/build-info.json` ;
+2. le workflow pousse ce commit sur `main` lui-même — il n'y a **plus de second
+   commit manuel** après une publication ;
+3. si le secret `SITE_UPLOAD_TOKEN` est défini, `scripts/upload-apk.sh` dépose
+   l'APK et son empreinte sur le site (`/api/apk`, puis `/api/build-info`), si
+   bien que `/version.json` et `/build-info.json` décrivent l'artefact CI sans
+   redéployer la page.
+
+Un `deploy/` périmé reste refusé avant l'envoi (`bun run check:deploy`) et un
+déploiement incohérent fait échouer `bun run verify:site`. Pour aligner à la
+main hors CI : `bun run align:release -- <Ardoise.apk> <SHA256SUMS.txt>`.
 
 ## Nommage des versions
 

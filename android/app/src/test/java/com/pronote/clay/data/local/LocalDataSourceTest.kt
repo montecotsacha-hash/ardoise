@@ -79,4 +79,20 @@ class LocalDataSourceTest {
         store.saveSnapshot("a1", bare)
         assertNull(store.loadSnapshot("a1")!!.generalAverage)
     }
+
+    @Test
+    fun `each period keeps its own snapshot`() {
+        val store = store
+        store.saveSnapshot("p1", snapshot(generalValue = 11.0), "T1")
+        store.saveSnapshot("p1", snapshot(generalValue = 16.0), "T2")
+
+        // La moyenne du T1 ne doit jamais réapparaître sous le libellé du T2.
+        assertEquals(11.0, store.loadSnapshot("p1", "T1")!!.generalAverage!!.value, 0.0)
+        assertEquals(16.0, store.loadSnapshot("p1", "T2")!!.generalAverage!!.value, 0.0)
+        // Sans période demandée : le dernier instantané écrit.
+        assertEquals(16.0, store.loadSnapshot("p1")!!.generalAverage!!.value, 0.0)
+        // Un trimestre jamais consulté n'a pas de cache : aucune moyenne
+        // empruntée à un autre trimestre.
+        assertNull(store.loadSnapshot("p1", "T3"))
+    }
 }

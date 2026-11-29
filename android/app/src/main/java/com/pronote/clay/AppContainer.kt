@@ -160,6 +160,13 @@ class AppContainer(context: Context) {
     fun activeAccountId(): String? = activeAccount
 
     /**
+     * Établissement et identifiant du compte, pour préremplir une reconnexion
+     * demandée depuis l'accueil. Le mot de passe, lui, ne sort jamais du coffre.
+     */
+    fun storedLogin(accountId: String): Pair<String, String>? =
+        sessions.load(accountId)?.let { it.schoolUrl to it.username }
+
+    /**
      * Re-rend les widgets d'accueil après un changement de préférence.
      *
      * Le thème choisi change leur habit : sans cet appel, ils gardaient les

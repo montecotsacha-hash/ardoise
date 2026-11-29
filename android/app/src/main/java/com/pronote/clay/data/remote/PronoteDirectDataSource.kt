@@ -5,6 +5,8 @@ import com.pronote.clay.core.PronoteError
 import com.pronote.clay.core.PronoteResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -53,7 +55,11 @@ import javax.crypto.spec.SecretKeySpec
  *    cookie `appliMobile=1` sur la requête GET de page et les champs
  *    `enConnexionAppliMobile` / `demandeConnexionAppliMobile` sont inversés ;
  *    la clé challenge = MD5(user + SHA256(alea + jeton) hex MAJ) ;
- *    l'alea de la réponse Identification est inclus dans la dérivation.
+ *    l'alea de la réponse Identification est inclus dans la dérivation ;
+ *  - le jeton mobile est TOURNANT : chaque connexion par jeton en renvoie un
+ *    nouveau (`jetonConnexionAppliMobile`). Garder l'ancien condamnait la
+ *    reconnexion suivante, qui retombait sur le mot de passe — d'où une
+ *    connexion par rafraîchissement, puis le blocage « trop de tentatives ».
  */
 class PronoteDirectDataSource : PronoteDataSource {
 
@@ -66,30 +72,72 @@ class PronoteDirectDataSource : PronoteDataSource {
 
     private val sessions = java.util.concurrent.ConcurrentHashMap<String, ActiveSession>()
 
+    /**
+     * Une seule connexion à la fois par compte. Les blocs de l'accueil (notes,
+     * emploi du temps, devoirs, absences) demandent leurs données en parallèle :
+     * avec une session morte, chacun se reconnectait de son côté, et PRONOTE
+     * comptait autant de tentatives — jusqu'à bloquer le compte.
+     */
+    private val authLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
+    /** Pauses anti-rafale, une par compte (voir [AuthGuard]). */
+    private val guards = java.util.concurrent.ConcurrentHashMap<String, AuthGuard>()
+
+    private fun guard(key: String): AuthGuard = guards.getOrPut(key) { AuthGuard() }
+
+    private fun authLock(key: String): Mutex = authLocks.getOrPut(key) { Mutex() }
+
     override suspend fun authenticate(
         schoolUrl: String,
         username: String,
         password: String,
+        deviceUuid: String?,
     ): PronoteResult<PronoteAuthResult> = withContext(Dispatchers.IO) {
-        val deviceUuid = java.util.UUID.randomUUID().toString()
-        try {
-            val session = PronoteSession.open(schoolUrl, AccountKind.STUDENT, tokenFlow = false)
-            val login = session.loginWithCredentials(username, password, deviceUuid)
-            val payload = session.readSnapshot()
-            sessions[sessionKey(schoolUrl, username)] = ActiveSession(login.refreshToken, session)
-            PronoteResult.Success(
-                PronoteAuthResult(
-                    token = login.refreshToken,
-                    expiresAt = Long.MAX_VALUE,
-                    schoolName = establishmentName(session, schoolUrl),
-                    payload = payload,
-                    deviceUuid = deviceUuid,
-                ),
-            )
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Throwable) {
-            PronoteResult.Failure(mapError(error))
+        val key = sessionKey(schoolUrl, username)
+        val guard = guard(key)
+        guard.blocked()?.let { return@withContext PronoteResult.Failure(it) }
+        return@withContext authLock(key).withLock {
+            guard.blocked()?.let { return@withLock PronoteResult.Failure(it) }
+            // L'identité du coffre est réutilisée : PRONOTE lie le jeton mobile à
+            // l'uuid qui l'a obtenu, et un uuid neuf à chaque connexion par mot
+            // de passe invalidait le jeton déjà enregistré.
+            val uuid = deviceUuid?.takeIf { it.isNotBlank() }
+                ?: java.util.UUID.randomUUID().toString()
+            try {
+                // Une autre connexion a pu aboutir pendant l'attente du verrou :
+                // la réutiliser évite une tentative de plus, comptée par PRONOTE.
+                sessions[key]?.let { active ->
+                    return@withLock PronoteResult.Success(
+                        PronoteAuthResult(
+                            token = active.refreshToken,
+                            expiresAt = Long.MAX_VALUE,
+                            schoolName = establishmentName(active.session, schoolUrl),
+                            payload = active.session.readSnapshot(),
+                            deviceUuid = null,
+                        ),
+                    )
+                }
+                val session = PronoteSession.open(schoolUrl, AccountKind.STUDENT, tokenFlow = false)
+                val login = session.loginWithCredentials(username, password, uuid)
+                val payload = session.readSnapshot()
+                sessions[key] = ActiveSession(login.refreshToken, session)
+                guard.onLoginSucceeded()
+                PronoteResult.Success(
+                    PronoteAuthResult(
+                        token = login.refreshToken,
+                        expiresAt = Long.MAX_VALUE,
+                        schoolName = establishmentName(session, schoolUrl),
+                        payload = payload,
+                        deviceUuid = uuid,
+                    ),
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                val mapped = mapError(error)
+                guard.onLoginFailed(mapped)
+                PronoteResult.Failure(mapped)
+            }
         }
     }
 
@@ -110,46 +158,30 @@ class PronoteDirectDataSource : PronoteDataSource {
         periodId: String?,
     ): PronoteResult<PronoteRawPayload> = withContext(Dispatchers.IO) {
         val key = sessionKey(schoolUrl, username)
-        val period = periodId?.let { id ->
-            sessions[key]?.session?.periods?.firstOrNull { it.id == id }
-                ?: return@withContext PronoteResult.Failure(PronoteError.SessionExpired)
-        }
-        // La clé porte déjà le couple établissement + identifiant : une entrée
-        // trouvée est forcément LA session de ce compte. Filtrer en plus sur le
-        // jeton faisait croire à une absence de session, parce qu'un login par
-        // mot de passe ne fournit aucun « jetonConnexionAppliMobile ».
-        val active = sessions[key]
-        if (active != null) {
-            try {
-                return@withContext PronoteResult.Success(active.session.readSnapshot(period))
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: SessionExpiredError) {
-                // La session Pronote est morte côté serveur (inactivité, ou
-                // connexion ouverte depuis un autre appareil) : on la jète et
-                // on retente une reconnexion silencieuse avec le jeton mobile.
-                // L'utilisateur ne doit voir « session expirée » que si le
-                // jeton lui-même ne marche plus.
-                Logger.warn("Session Pronote expirée : reconnexion avec le jeton")
-                sessions.remove(key, active)
-            } catch (error: Throwable) {
-                return@withContext PronoteResult.Failure(mapError(error))
-            }
-        }
-        // Aucun jeton mobile exploitable (login par identifiants qui n'en a pas
-        // renvoyé, ou coffre vidé) : on signale une session expirée, jamais de
-        // mauvais identifiants. La chaîne qui détient le mot de passe peut
-        // alors refabriquer une session sans rien demander à l'utilisateur.
-        if (token.isBlank()) return@withContext PronoteResult.Failure(PronoteError.SessionExpired)
-
-        when (val restored = connectWithToken(token, schoolUrl, username, deviceUuid)) {
-            is PronoteResult.Success -> {
-                val session = sessions[key]?.session
-                val target = period ?: session?.defaultPeriod
-                val payload = session?.readSnapshot(target) ?: restored.value.payload
-                PronoteResult.Success(payload)
-            }
-            is PronoteResult.Failure -> restored
+        val ready = ensureSession(key, token, schoolUrl, username, deviceUuid)
+        if (ready is PronoteResult.Failure) return@withContext ready
+        val session = sessions[key]?.session
+            ?: return@withContext PronoteResult.Failure(PronoteError.SessionExpired)
+        // La période mémorisée peut venir d'une autre année scolaire, ou avoir
+        // été renommée : on lit alors la période par défaut. Renvoyer « session
+        // expirée » pour ça laissait l'écran bloqué sur le trimestre précédent.
+        val period = periodId?.let { id -> session.periods.firstOrNull { it.id == id } }
+        try {
+            val payload = session.readSnapshot(period)
+            guard(key).onSessionRead()
+            PronoteResult.Success(payload)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: SessionExpiredError) {
+            // La session Pronote est morte côté serveur (inactivité, ou
+            // connexion ouverte depuis un autre appareil) : on la jète et on
+            // retente une reconnexion silencieuse avec le jeton mobile.
+            Logger.warn("Session Pronote expirée : reconnexion avec le jeton")
+            sessions.remove(key)
+            guard(key).onSessionLost()
+            PronoteResult.Failure(mapError(error))
+        } catch (error: Throwable) {
+            PronoteResult.Failure(mapError(error))
         }
     }
 
@@ -165,28 +197,19 @@ class PronoteDirectDataSource : PronoteDataSource {
         weekStartIso: String,
     ): PronoteResult<List<PronoteLessonDto>> = withContext(Dispatchers.IO) {
         val key = sessionKey(schoolUrl, username)
-        val active = sessions[key]
-        if (active == null) {
-            // Aucune session vivante pour ce compte : on retente une
-            // reconnexion. Sans jeton mobile exploitable, on ne fait pas
-            // semblant d'avoir de mauvais identifiants : la chaîne qui détient
-            // le mot de passe (SessionManager) reprendra la main.
-            if (token.isBlank()) {
-                return@withContext PronoteResult.Failure(PronoteError.SessionExpired)
-            }
-            when (val restored = connectWithToken(token, schoolUrl, username, deviceUuid)) {
-                is PronoteResult.Failure -> return@withContext restored
-                is PronoteResult.Success -> Unit
-            }
-        }
+        val ready = ensureSession(key, token, schoolUrl, username, deviceUuid)
+        if (ready is PronoteResult.Failure) return@withContext ready
         val session = sessions[key]?.session
             ?: return@withContext PronoteResult.Failure(PronoteError.SessionExpired)
         try {
-            PronoteResult.Success(session.readTimetable(weekStartIso))
+            val lessons = session.readTimetable(weekStartIso)
+            guard(key).onSessionRead()
+            PronoteResult.Success(lessons)
         } catch (error: CancellationException) {
             throw error
         } catch (error: SessionExpiredError) {
-            sessions.remove(key, sessions[key])
+            sessions.remove(key)
+            guard(key).onSessionLost()
             PronoteResult.Failure(mapError(error))
         } catch (error: Throwable) {
             PronoteResult.Failure(mapError(error))
@@ -227,52 +250,102 @@ class PronoteDirectDataSource : PronoteDataSource {
         read: (PronoteSession) -> T,
     ): PronoteResult<T> = withContext(Dispatchers.IO) {
         val key = sessionKey(schoolUrl, username)
-        if (sessions[key] == null) {
-            if (token.isBlank()) {
-                return@withContext PronoteResult.Failure(PronoteError.SessionExpired)
-            }
-            when (val restored = connectWithToken(token, schoolUrl, username, deviceUuid)) {
-                is PronoteResult.Failure -> return@withContext restored
-                is PronoteResult.Success -> Unit
-            }
-        }
+        val ready = ensureSession(key, token, schoolUrl, username, deviceUuid)
+        if (ready is PronoteResult.Failure) return@withContext ready
         val session = sessions[key]?.session
             ?: return@withContext PronoteResult.Failure(PronoteError.SessionExpired)
         try {
-            PronoteResult.Success(read(session))
+            val value = read(session)
+            guard(key).onSessionRead()
+            PronoteResult.Success(value)
         } catch (error: CancellationException) {
             throw error
         } catch (error: SessionExpiredError) {
-            sessions.remove(key, sessions[key])
+            sessions.remove(key)
+            guard(key).onSessionLost()
             PronoteResult.Failure(mapError(error))
         } catch (error: Throwable) {
             PronoteResult.Failure(mapError(error))
         }
     }
 
+    /**
+     * Récupère une session vivante : celle en mémoire, sinon une reconnexion
+     * par jeton mobile. Un jeton vide n'est pas une session — inutile de le
+     * présenter au serveur, qui répondrait « mauvais identifiants ».
+     */
+    private suspend fun ensureSession(
+        key: String,
+        token: String,
+        schoolUrl: String,
+        username: String,
+        deviceUuid: String,
+    ): PronoteResult<Unit> {
+        if (sessions[key] != null) return PronoteResult.Success(Unit)
+        if (token.isBlank()) return PronoteResult.Failure(PronoteError.SessionExpired)
+        return when (val restored = connectWithToken(token, schoolUrl, username, deviceUuid)) {
+            is PronoteResult.Failure -> restored
+            is PronoteResult.Success -> PronoteResult.Success(Unit)
+        }
+    }
+
+    /**
+     * Reconnexion par jeton mobile, sérialisée et doublée d'une pause
+     * anti-rafale.
+     *
+     * Deux garanties qui manquaient :
+     *  - une seule connexion à la fois : un appelant qui attend le verrou
+     *    réutilise la session ouverte entre-temps, au lieu d'en créer une
+     *    deuxième (que PRONOTE compte comme une tentative) ;
+     *  - le jeton renvoyé par PRONOTE est TOURNANT : on stocke le nouveau, sinon
+     *    la reconnexion suivante part avec un jeton déjà consommé et retombe
+     *    sur le mot de passe, encore et encore.
+     */
     private suspend fun connectWithToken(
         token: String,
         schoolUrl: String,
         username: String,
         deviceUuid: String,
-    ): PronoteResult<PronoteAuthResult> = try {
-        val session = PronoteSession.open(schoolUrl, AccountKind.STUDENT, tokenFlow = true)
-        val login = session.loginWithToken(username, token, deviceUuid)
-        val payload = session.readSnapshot()
-        sessions[sessionKey(schoolUrl, username)] = ActiveSession(token, session)
-        PronoteResult.Success(
-            PronoteAuthResult(
-                token = token,
-                expiresAt = Long.MAX_VALUE,
-                schoolName = session.userResource!!.establishmentName,
-                payload = payload,
-                deviceUuid = deviceUuid,
-            ),
-        )
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Throwable) {
-        PronoteResult.Failure(mapError(error))
+    ): PronoteResult<PronoteAuthResult> {
+        val key = sessionKey(schoolUrl, username)
+        val guard = guard(key)
+        guard.blocked()?.let { return PronoteResult.Failure(it) }
+        return withContext(Dispatchers.IO) {
+            authLock(key).withLock {
+                guard.blocked()?.let { return@withLock PronoteResult.Failure(it) }
+                try {
+                    val existing = sessions[key]
+                    val session = existing?.session
+                        ?: PronoteSession.open(schoolUrl, AccountKind.STUDENT, tokenFlow = true)
+                    if (existing == null) {
+                        val login = session.loginWithToken(username, token, deviceUuid)
+                        val rotated = login.refreshToken.takeIf { it.isNotBlank() } ?: token
+                        sessions[key] = ActiveSession(rotated, session)
+                        guard.onLoginSucceeded()
+                    }
+                    val active = sessions[key]
+                        ?: return@withLock PronoteResult.Failure(PronoteError.SessionExpired)
+                    val payload = active.session.readSnapshot()
+                    guard.onSessionRead()
+                    PronoteResult.Success(
+                        PronoteAuthResult(
+                            token = active.refreshToken,
+                            expiresAt = Long.MAX_VALUE,
+                            schoolName = establishmentName(active.session, schoolUrl),
+                            payload = payload,
+                            deviceUuid = deviceUuid,
+                        ),
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    val mapped = mapError(error)
+                    sessions.remove(key)
+                    if (error is SessionExpiredError) guard.onSessionLost() else guard.onLoginFailed(mapped)
+                    PronoteResult.Failure(mapped)
+                }
+            }
+        }
     }
 
     private fun sessionKey(schoolUrl: String, username: String) = "$schoolUrl|$username"
@@ -311,4 +384,3 @@ class PronoteDirectDataSource : PronoteDataSource {
         }
     }
 }
-

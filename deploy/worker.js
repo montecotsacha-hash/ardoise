@@ -10,6 +10,8 @@
  *   GET  /Ardoise.apk | /Pronote.apk   -> l'APK, depuis R2
  *   GET  /version.json                 -> le manifeste de version de l'APK
  *   PUT  /api/apk?name=Ardoise.apk     -> dépose un nouvel APK (jeton requis)
+ *   PUT  /api/build-info              -> dépose l'empreinte du build servi (jeton requis)
+ *   GET  /build-info.json             -> cette empreinte, depuis R2
  *   tout le reste                      -> assets statiques, avec repli SPA
  *
  * Rien de sensible n'est écrit ici : le jeton vit dans le secret UPLOAD_TOKEN,
@@ -32,6 +34,13 @@ export default {
       return uploadApk(request, env, url);
     }
 
+    if (path === "/api/build-info") {
+      if (request.method !== "PUT") {
+        return json(405, "méthode non autorisée", { allow: "PUT" });
+      }
+      return uploadBuildInfo(request, env, url);
+    }
+
     if (
       APK_PATHS.includes(path) &&
       (request.method === "GET" || request.method === "HEAD")
@@ -44,6 +53,15 @@ export default {
       (request.method === "GET" || request.method === "HEAD")
     ) {
       return serveVersion(request, env);
+    }
+
+    // Déposée en même temps que l'APK : elle décrit le build que le site sert,
+    // même quand la page n'a pas été redéployée.
+    if (
+      path === "/build-info.json" &&
+      (request.method === "GET" || request.method === "HEAD")
+    ) {
+      return serveBuildInfo(request, env);
     }
 
     return env.ASSETS.fetch(request);
@@ -170,16 +188,97 @@ async function serveVersion(request, env) {
   );
 }
 
-/** Dépose un APK dans R2. Réservé à qui présente le jeton. */
-async function uploadApk(request, env, url) {
-  if (!env.UPLOAD_TOKEN) {
-    return json(503, "UPLOAD_TOKEN non configuré sur cet environnement");
+/**
+ * L'empreinte du build, déposée juste après l'APK.
+ *
+ * Sans elle, /build-info.json restait celui du dernier déploiement de la page,
+ * alors que l'APK venait de changer : le site semblait servir un deploy/ périmé
+ * après chaque release, jusqu'à un redéploiement manuel. Elle n'est acceptée que
+ * si elle décrit le binaire réellement en ligne, donc elle ne peut pas mentir.
+ */
+async function uploadBuildInfo(request, env, url) {
+  const denied = authorize(request, env, url);
+  if (denied) return denied;
+
+  const raw = await request.text();
+  if (raw.length === 0 || raw.length > 16_384) {
+    return json(400, "empreinte absente ou trop volumineuse");
   }
 
-  const provided = bearer(request) ?? url.searchParams.get("token") ?? "";
-  if (!constantTimeEquals(provided, env.UPLOAD_TOKEN)) {
-    return json(403, "jeton invalide");
+  let stamp;
+  try {
+    stamp = JSON.parse(raw);
+  } catch {
+    return json(400, "empreinte illisible : JSON attendu");
   }
+
+  const apk = stamp?.apk;
+  const complete =
+    typeof stamp?.version === "string" &&
+    Number.isInteger(stamp?.versionCode) &&
+    typeof stamp?.bundle === "string" &&
+    typeof apk?.sha256 === "string" &&
+    /^[0-9a-f]{64}$/.test(apk.sha256) &&
+    Number.isInteger(apk?.size);
+  if (!complete) {
+    return json(
+      400,
+      "empreinte incomplète : version, versionCode, bundle et bloc apk attendus",
+    );
+  }
+
+  const meta = await findApk(env, "Ardoise.apk");
+  if (!meta) {
+    return json(409, "aucun APK en ligne : déposez-le avant son empreinte");
+  }
+  const custom = meta.customMetadata ?? {};
+  if (custom.sha256 !== apk.sha256 || meta.size !== apk.size) {
+    return json(
+      409,
+      "cette empreinte ne décrit pas l'APK en ligne : déposez d'abord ce binaire",
+    );
+  }
+  if (
+    custom.versionCode != null &&
+    Number(custom.versionCode) !== stamp.versionCode
+  ) {
+    return json(409, "versionCode différent de celui de l'APK en ligne");
+  }
+
+  await env.FILES.put("build-info.json", raw, {
+    httpMetadata: { contentType: "application/json; charset=utf-8" },
+  });
+
+  return json(200, "empreinte déposée", {
+    version: stamp.version,
+    versionCode: stamp.versionCode,
+    sha256: apk.sha256,
+  });
+}
+
+/** Sert l'empreinte déposée ; sans dépôt, on retombe sur l'asset du build. */
+async function serveBuildInfo(request, env) {
+  const head = await env.FILES.head("build-info.json");
+  if (!head) return env.ASSETS.fetch(request);
+
+  const object = await env.FILES.get("build-info.json");
+  if (!object) return env.ASSETS.fetch(request);
+
+  return new Response(request.method === "HEAD" ? null : object.body, {
+    status: 200,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      // Court : une release doit être visible en quelques minutes.
+      "cache-control": "public, max-age=60",
+      etag: head.httpEtag,
+    },
+  });
+}
+
+/** Dépose un APK dans R2. Réservé à qui présente le jeton. */
+async function uploadApk(request, env, url) {
+  const denied = authorize(request, env, url);
+  if (denied) return denied;
 
   const name = (url.searchParams.get("name") ?? "").trim();
   if (!APK_NAMES.includes(name)) {
@@ -289,6 +388,17 @@ async function sha256Hex(body) {
   return [...new Uint8Array(digest)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
+}
+
+/** Refus commun aux deux dépôts : null quand le jeton est valide. */
+function authorize(request, env, url) {
+  if (!env.UPLOAD_TOKEN) {
+    return json(503, "UPLOAD_TOKEN non configuré sur cet environnement");
+  }
+  const provided = bearer(request) ?? url.searchParams.get("token") ?? "";
+  return constantTimeEquals(provided, env.UPLOAD_TOKEN)
+    ? null
+    : json(403, "jeton invalide");
 }
 
 function bearer(request) {
