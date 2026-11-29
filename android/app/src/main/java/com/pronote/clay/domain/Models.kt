@@ -154,7 +154,7 @@ data class Homework(
     val attachments: List<String> = emptyList(),
 ) {
     /** Tri stable : par date de remise, puis matière. */
-    val sortKey: String get() = "${'$'}dueDate|${'$'}subjectName|${'$'}id"
+    val sortKey: String get() = "${dueDate}|${subjectName}|${id}"
 }
 
 enum class AttendanceKind { ABSENCE, DELAY }
@@ -177,5 +177,5 @@ data class AttendanceEntry(
     val justified: Boolean = false,
     val reason: String? = null,
 ) {
-    val sortKey: String get() = "${'$'}date|${'$'}id"
+    val sortKey: String get() = "${date}|${id}"
 }

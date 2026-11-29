@@ -40,17 +40,21 @@ un compte Play public personnel gratuit :
 | Élément                     | Valeur                                                                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------ |
 | `applicationId`             | `com.pronote.clay`                                                                         |
-| Version                     | 1.6.15 « Étambot » (versionCode 28)                                                      |
+| Version                     | 1.6.16 « Étrave » (versionCode 29)                                                       |
 | Android minimum / cible     | API 26 (8.0) / API 35                                                                      |
-| APK signé (site + releases) | `Ardoise.apk` — SHA-256 `a7e8bec80e370677c5b96d4e58105e0a07ec2c587b72100acd41d93930d75936` |
-| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `e0ef6af4b2b6a235683454d1c157b2fc6732dcb68ac34e2920a467515c14398f` |
+| APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `c4ff8973d67e80d8d10b17914cd4719890f78b495d33d744b857cfee4a3ae26f` |
+| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `610a3121407861c592c135df00ffe7074729ebb3035663e531875c1158e68274` |
 | Clé d'upload                | `android/app/upload-keystore.jks` (RSA 4096, valable 30 ans, créée le 14/11/2026), hors git |
 | Mots de passe de la clé     | `android/app/keystore.properties`, hors git                                                |
 | Captures d'écran            | `screenshots/app/` — captures réelles de l'app sur émulateur 720×1560 (Play, magasins, Github) |
 | Page de téléchargement      | <https://ardoise.freebuff.page>                                                            |
 
-Note : la page publique sert déjà cette version — `/version.json` annonce `versionCode` 28
-et l'empreinte du fichier téléchargé est identique à celle de la release.
+Note : la page publique sert **exactement** l'APK de la release GitHub —
+`/version.json` annonce `versionCode` 29 et l'empreinte du fichier téléchargé
+est celle de `SHA256SUMS.txt`. Cette empreinte est aussi consignée dans
+`deploy/build-info.json` : un `deploy/` périmé est refusé avant l'envoi
+(`bun run check:deploy`) et un déploiement incohérent fait échouer
+`bun run verify:site`.
 
 ## Nommage des versions
 

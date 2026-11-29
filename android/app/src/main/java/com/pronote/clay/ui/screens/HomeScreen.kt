@@ -2,6 +2,7 @@ package com.pronote.clay.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
@@ -40,20 +41,28 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,10 +77,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -81,6 +90,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -148,12 +158,17 @@ fun HomeScreen(
     // Un trimestre sans note n'est pas une erreur : on le dit plutôt que de
     // laisser croire que la connexion a échoué.
     val periodEmptyHint = if (periods.size > 1) {
-        "Aucune note dans ce trimestre : choisis une autre période ci-dessus."
+        "Aucune note dans ce trimestre : touche la moyenne pour changer de période."
     } else null
 
     // La note ouverte dans la fiche du bas. La liste ne montre que l'essentiel :
     // le détail vit ici, dans un panneau qui monte du bas.
     var selectedGrade by remember { mutableStateOf<Grade?>(null) }
+
+    // Les capsules de trimestre vivaient au-dessus des blocs : trop de bruit
+    // pour un choix qu'on fait une fois par trimestre. Il vit désormais dans
+    // un menu ouvert par un appui sur la moyenne.
+    var periodMenuOpen by remember { mutableStateOf(false) }
 
     // ---- blocs déplaçables ------------------------------------------------
     //
@@ -228,19 +243,6 @@ fun HomeScreen(
                 error = error,
             )
 
-            if (periods.size > 1) {
-                ClayReveal(index = 1) {
-                    Column {
-                        PeriodSelector(
-                            periods = periods,
-                            selectedId = selectedPeriod,
-                            onSelect = viewModel::selectPeriod,
-                        )
-                        Spacer(Modifier.height(14.dp))
-                    }
-                }
-            }
-
             blocks.forEach { id ->
                 // La clé garde l'état de chaque bloc à sa place quand l'ordre
                 // change : la période choisie dans « Évolution » ne saute pas
@@ -261,6 +263,7 @@ fun HomeScreen(
                             attendance = attendance,
                             periodLabel = periods.firstOrNull { it.id == selectedPeriod }?.name,
                             periodEmptyHint = periodEmptyHint,
+                            onPeriodClick = { if (periods.size > 1) periodMenuOpen = true },
                             onSelectGrade = { selectedGrade = it },
                         )
                     }
@@ -270,6 +273,19 @@ fun HomeScreen(
             // La barre de navigation flottante ne doit recouvrir aucun bloc.
             Spacer(Modifier.height(128.dp))
         }
+
+        // Menu des périodes : il monte du bas avec un ressort qui dépasse sa
+        // position avant de se poser, et ne dessine rien quand il est fermé.
+        PeriodMenu(
+            visible = periodMenuOpen,
+            periods = periods,
+            selectedId = selectedPeriod,
+            onSelect = { id ->
+                viewModel.selectPeriod(id)
+                periodMenuOpen = false
+            },
+            onDismiss = { periodMenuOpen = false },
+        )
 
         GradeDetailSheet(
             grade = selectedGrade,
@@ -428,12 +444,17 @@ private fun HomeBlock(
     attendance: List<com.pronote.clay.domain.AttendanceEntry>,
     periodLabel: String?,
     periodEmptyHint: String?,
+    onPeriodClick: (() -> Unit)?,
     onSelectGrade: (Grade) -> Unit,
 ) {
     when (id) {
         HomeBlocks.AVERAGE -> Column {
             if (average != null) {
-                AverageCard(average, periodLabel = periodLabel)
+                AverageCard(
+                    average = average,
+                    periodLabel = periodLabel,
+                    onPeriodClick = onPeriodClick,
+                )
             } else {
                 ClayEmptyState(
                     "Pas encore de moyenne",
@@ -791,6 +812,8 @@ private fun OfflineBanner(snapshot: SchoolSnapshot?) {
 private fun AverageCard(
     average: com.pronote.clay.domain.AverageSummary,
     periodLabel: String? = null,
+    /** Ouvre le menu des périodes ; nul si l'établissement n'en expose qu'une. */
+    onPeriodClick: (() -> Unit)? = null,
 ) {
     val animated = remember { Animatable(0f) }
 
@@ -803,26 +826,51 @@ private fun AverageCard(
 
     // Carte héro : un aplat de couleur primaire porte la moyenne. Pas de
     // dégradé — la couleur du thème suffit, et le mouvement vient du chiffre.
+    // La carte est aussi le bouton du sélecteur de période : un appui ouvre le
+    // menu, un appui sur le fond le referme.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(32.dp))
-            .background(MaterialTheme.colorScheme.primary),
+            .background(MaterialTheme.colorScheme.primary)
+            .then(
+                if (onPeriodClick == null) {
+                    Modifier
+                } else {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onPeriodClick,
+                    )
+                },
+            ),
     ) {
         Row(
             Modifier.padding(ClayDimens.CardPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                if (periodLabel != null) {
+                if (periodLabel != null || onPeriodClick != null) {
                     // Sans ce repère, on ne savait pas si le grand nombre parlait
                     // du trimestre courant ou de celui qu'on venait d'ouvrir.
-                    Text(
-                        periodLabel.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                        letterSpacing = 1.sp,
-                    )
+                    // La flèche dit que le libellé ouvre la liste des périodes.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            (periodLabel ?: "Période").uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                            letterSpacing = 1.sp,
+                        )
+                        if (onPeriodClick != null) {
+                            Spacer(Modifier.width(2.dp))
+                            Icon(
+                                Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "Changer de période",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(6.dp))
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -884,45 +932,147 @@ private fun AverageCard(
 }
 
 /**
- * Trimestres proposés par l'établissement (T1, T2, T3…).
+ * Menu des périodes (T1, T2, T3…), ouvert par un appui sur la moyenne.
+ *
+ * Les capsules qui vivaient au-dessus des blocs sont parties : elles prenaient
+ * une ligne entière pour un choix rare. Le panneau monte du bas avec un ressort
+ * volontairement peu amorti — il dépasse sa position puis se pose — et ne peint
+ * rien quand il est fermé.
  *
  * Changer de période recharge ses notes, sa moyenne et ses matières ; le
  * trimestre choisi est retenu au prochain lancement.
  */
 @Composable
-private fun PeriodSelector(
+private fun PeriodMenu(
+    visible: Boolean,
     periods: List<com.pronote.clay.domain.PeriodOption>,
     selectedId: String?,
     onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    BackHandler(enabled = visible, onBack = onDismiss)
+    val reduceMotion = LocalReduceMotion.current
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(120)),
+        exit = fadeOut(tween(160)),
     ) {
-        periods.forEach { period ->
-            val selected = period.id == selectedId
-            val chipScale by animateFloatAsState(
-                targetValue = if (selected) 1.06f else 0.96f,
-                animationSpec = tween(220),
-                label = "trimestre-chip",
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.32f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
             )
-            ClayPill(
-                text = period.name,
-                tint = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.scale(chipScale),
-                filled = selected,
-                onClick = { onSelect(period.id) },
+            AnimatedVisibility(
+                visible = visible,
+                enter = if (reduceMotion) {
+                    EnterTransition.None
+                } else {
+                    slideInVertically(
+                        initialOffsetY = { height -> height },
+                        animationSpec = spring(
+                            dampingRatio = 0.5f,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                    )
+                },
+                exit = slideOutVertically(tween(180)) { height -> height },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                ClaySurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        // Au-dessus de la barre de navigation flottante.
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                        .padding(bottom = 78.dp),
+                    depth = 16.dp,
+                    shape = RoundedCornerShape(30.dp),
+                ) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .size(width = 44.dp, height = 5.dp)
+                                .clay(
+                                    depth = 2.dp,
+                                    shape = CircleShape,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                ),
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "Trimestre",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "La période affichée sur l'accueil.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        periods.forEach { period ->
+                            PeriodRow(
+                                label = period.name,
+                                selected = period.id == selectedId,
+                                onClick = { onSelect(period.id) },
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Une période du menu : son nom, et une coche sur celle qui est affichée. */
+@Composable
+private fun PeriodRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    ClaySurface(
+        modifier = Modifier.fillMaxWidth(),
+        depth = if (selected) 6.dp else 3.dp,
+        shape = RoundedCornerShape(20.dp),
+        tint = if (selected) scheme.primaryContainer else null,
+        onClick = onClick,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                modifier = Modifier.weight(1f),
             )
+            if (selected) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = "Période affichée",
+                    tint = scheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
 
 /**
- * Period chips for the history chart — 7 jours, 1 mois, 3 mois, Année.
+ * Sélecteur de la courbe — 7 jours, 1 mois, 3 mois, Année.
  *
- * The selected chip scales up while the others settle back down, and the whole
- * row animates instead of swapping colour in a single frame.
+ * Plus de capsules : quatre onglets de largeur égale et un trait qui glisse
+ * sous celui qui est choisi. Le mouvement porte le changement de période, sans
+ * ajouter une rangée de pastilles au-dessus du graphique.
  */
 @Composable
 private fun HistoryPeriodSelector(
@@ -935,23 +1085,66 @@ private fun HistoryPeriodSelector(
         com.pronote.clay.data.HistoryPeriods.QUARTER_DAYS to "3 mois",
         com.pronote.clay.data.HistoryPeriods.YEAR_DAYS to "Année",
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        periods.forEach { (days, label) ->
-            val selected = selectedDays == days ||
-                (selectedDays == com.pronote.clay.data.HistoryPeriods.ALL_DAYS && days == com.pronote.clay.data.HistoryPeriods.YEAR_DAYS)
-            val chipScale by animateFloatAsState(
-                targetValue = if (selected) 1.06f else 0.96f,
-                animationSpec = tween(220),
-                label = "period-chip",
-            )
-            ClayPill(
-                text = label,
-                tint = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.scale(chipScale),
-                filled = selected,
-                onClick = { onSelect(days) },
-            )
+    val active = periods.indexOfFirst { (days, _) ->
+        selectedDays == days ||
+            (
+                selectedDays == com.pronote.clay.data.HistoryPeriods.ALL_DAYS &&
+                    days == com.pronote.clay.data.HistoryPeriods.YEAR_DAYS
+                )
+    }.coerceAtLeast(0)
+    val reduceMotion = LocalReduceMotion.current
+    val position by animateFloatAsState(
+        targetValue = active.toFloat(),
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+        label = "period-underline",
+    )
+    val glide = if (reduceMotion) active.toFloat() else position
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val tabWidth = maxWidth / periods.size
+        Column {
+            Row(Modifier.fillMaxWidth()) {
+                periods.forEachIndexed { index, (days, label) ->
+                    val selected = index == active
+                    Text(
+                        label,
+                        modifier = Modifier
+                            .weight(1f)
+                            .selectable(
+                                selected = selected,
+                                role = Role.Tab,
+                                onClick = { onSelect(days) },
+                            )
+                            .defaultMinSize(minHeight = ClayDimens.MinTouchTarget)
+                            .padding(vertical = 12.dp),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+            ) {
+                Box(
+                    Modifier
+                        .offset(x = tabWidth * (glide + 0.2f))
+                        .width(tabWidth * 0.6f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+            }
         }
     }
 }

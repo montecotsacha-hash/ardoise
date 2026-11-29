@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/montecotsacha-hash/ardoise/releases/latest"><img alt="Dernière version" src="https://img.shields.io/badge/version-1.6.15-8B63D9"></a>
+  <a href="https://github.com/montecotsacha-hash/ardoise/releases/latest"><img alt="Dernière version" src="https://img.shields.io/badge/version-1.6.16-8B63D9"></a>
   <img alt="Android 8.0 et plus" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84">
   <a href="https://ardoise.freebuff.page"><img alt="Téléchargement" src="https://img.shields.io/badge/t%C3%A9l%C3%A9charger-Ardoise.apk-9B7BE0"></a>
 </p>
@@ -123,27 +123,34 @@ Le déploiement part du dépôt, jamais d'une copie de travail plus ancienne
 publication) :
 
 ```bash
-bun run deploy:site     # build + deploy/assets + garde de version
-bun run verify:site     # après déploiement : page, bundle et /version.json
+bun run deploy:site     # build + deploy/assets + empreinte deploy/build-info.json
+bun run check:deploy    # refuse un deploy/ périmé, avant tout envoi
+bun run verify:site     # après déploiement : page, bundle, /version.json et APK
 ```
 
-`deploy:site` reconstruit `deploy/assets` depuis `src/version.ts`, échoue si
-le bundle ne porte pas la version courante, et aligne le dossier lu par
-l'outil de déploiement (`--mirror-to <dossier>`, automatique depuis un
-workspace Freebuff). `verify:site` échoue tant que la page publique
-n'annonce pas la version attendue. `bun run test` refuse en plus un
-`deploy/assets` laissé sur un ancien build (`src/deploy-guard.test.ts`).
+`deploy:site` reconstruit `deploy/assets` depuis `src/version.ts`, écrit
+`deploy/build-info.json` (version, versionCode, bundle, liste des assets et
+empreinte de `public/Ardoise.apk`), échoue si le bundle ne porte pas la version
+courante, puis **remplace** — au lieu de la compléter — la copie lue par l'outil
+de déploiement (`--mirror-to <dossier>`, automatique depuis un workspace
+Freebuff) et la compare octet par octet au build : aucun fichier d'un ancien
+build ne survit. `check:deploy` refuse un `deploy/` périmé sans rien construire,
+et `bun run test` le refuse aussi (`src/deploy-guard.test.ts`). `verify:site`
+échoue tant que la page publique n'annonce pas la version attendue, ou si
+`/build-info.json` ou l'APK téléchargé ne portent pas l'empreinte du dépôt.
 
 Déploiement : le Worker de `deploy/` sert `deploy/assets/`, l'APK depuis R2 et
 le manifeste de version. Un APK se dépose sans redéployer le site :
 
 ```bash
-curl -X PUT "https://ardoise.freebuff.page/api/apk?name=Ardoise.apk&versionName=1.6.14&versionCode=27" \
-  -H "Authorization: Bearer $UPLOAD_TOKEN" --data-binary @Ardoise.apk
+scripts/upload-apk.sh    # public/Ardoise.apk -> R2, puis contrôle de /version.json
 ```
 
 Le Worker recalcule lui-même l'empreinte SHA-256 du fichier reçu : le manifeste
 ne peut pas annoncer une empreinte qui ne correspond pas au binaire servi.
+`upload-apk.sh` refuse en amont un APK différent de `deploy/build-info.json`, donc
+le site sert toujours exactement le binaire du dépôt et de la release. Le jeton
+est lu dans `SITE_UPLOAD_TOKEN`, sinon dans `.site-upload-token` (hors git).
 
 ## Confidentialité
 

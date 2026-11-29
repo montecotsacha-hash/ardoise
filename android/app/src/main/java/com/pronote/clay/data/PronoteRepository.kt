@@ -355,7 +355,13 @@ class PronoteRepositoryImpl(
 
         val homework = (result as PronoteResult.Success).value
             .map { Mappers.mapHomework(it) }
-            .filter { it.description.isNotBlank() || it.attachments.isNotEmpty() }
+            // Le parser a déjà écarté les entrées vides : ce filtre ne doit pas
+            // retirer un devoir qui n'a qu'une matière et une date, sinon une
+            // consigne mal emballée vide de nouveau tout l'écran.
+            .filter {
+                it.description.isNotBlank() || it.attachments.isNotEmpty() ||
+                    (it.subjectName.isNotBlank() && it.subjectName != "Devoir")
+            }
             .sortedBy { it.sortKey }
         local.saveHomework(accountId, homework)
         return PronoteResult.Success(homework)

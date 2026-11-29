@@ -744,22 +744,44 @@ internal class PronoteSession private constructor(
      * le serveur renvoyant les devoirs qui tombent dedans.
      */
     fun readHomework(fromIso: String, toIso: String): List<PronoteHomeworkDto> {
-        val firstWeek = weekNumberFor(fromIso)
-        val lastWeek = maxOf(firstWeek, weekNumberFor(toIso))
+        // Le serveur ne sait répondre que par semaines entières : on garde tout
+        // ce qu'il renvoie pour ces semaines, y compris un devoir rendu lundi
+        // quand on consulte le mercredi.
+        val exact = readHomeworkWeeks(weekNumberFor(fromIso), weekNumberFor(toIso))
+        if (exact.isNotEmpty()) return exact
+
+        // Repli : si l'ancre de semaine du serveur ne coïncide pas avec la nôtre
+        // (PremierLundi absent ou différent), la plage exacte ne renvoie rien.
+        // On demande alors l'année écoulée et on filtre ici, plutôt que
+        // d'afficher « rien à faire » alors que des devoirs existent.
+        val lastWeek = weekNumberFor(java.time.LocalDate.now().toString())
+        val wide = readHomeworkWeeks(1, (lastWeek + 2).coerceAtLeast(2))
+        return wide.filter { inHomeworkWindow(it, fromIso, toIso) }
+    }
+
+    private fun readHomeworkWeeks(firstWeek: Int, lastWeek: Int): List<PronoteHomeworkDto> {
         val payload = JSONObject().put(
             "domaine",
-            JSONObject().put("_T", 8).put("V", "[${'$'}firstWeek..${'$'}lastWeek]"),
+            JSONObject()
+                .put("_T", 8)
+                .put("V", "[${minOf(firstWeek, lastWeek)}..${maxOf(firstWeek, lastWeek)}]"),
         )
 
+        // Même enveloppe que le client mobile de référence : `Signature` + `data`.
         val response = post(
             "PageCahierDeTexte",
             JSONObject()
                 .put("Signature", JSONObject().put("onglet", 88))
-                .put("data", payload)
-                .put("donnees", payload),
+                .put("data", payload),
         ).contentData()
 
         return parseHomework(response)
+    }
+
+    /** Un devoir sans date de remise reste visible : il ne peut pas être filtré. */
+    private fun inHomeworkWindow(dto: PronoteHomeworkDto, fromIso: String, toIso: String): Boolean {
+        val date = dto.pourLe ?: return true
+        return date >= fromIso && date <= toIso
     }
 
     /**
@@ -784,11 +806,11 @@ internal class PronoteSession private constructor(
         }
         payload.put(
             "DateDebut",
-            JSONObject().put("_T", 7).put("V", "${'$'}{start.format(format)} 00:00:00"),
+            JSONObject().put("_T", 7).put("V", "${start.format(format)} 00:00:00"),
         )
         payload.put(
             "DateFin",
-            JSONObject().put("_T", 7).put("V", "${'$'}{start.plusYears(1).format(format)} 23:59:59"),
+            JSONObject().put("_T", 7).put("V", "${start.plusYears(1).format(format)} 23:59:59"),
         )
 
         val response = post(

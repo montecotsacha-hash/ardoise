@@ -20,26 +20,122 @@ import org.json.JSONObject
  * écarté que s'il n'a ni l'un ni l'autre.
  */
 internal fun parseHomework(response: JSONObject): List<PronoteHomeworkDto> =
-    pronoteList(response, "ListeTravauxAFaire").mapNotNull { item ->
-        val matiere = pronoteObject(item, "Matiere")
-        val description = pronoteHtmlToText(pronoteText(item, "descriptif").orEmpty())
-        val pieces = pronoteList(item, "ListePieceJointe")
-            .mapNotNull { piece -> piece.optString("L").takeIf { it.isNotBlank() } }
+    homeworkItems(response).mapNotNull { item ->
+        val matiere = pronoteObject(item, "Matiere") ?: pronoteObject(item, "matiere")
+        val subject = matiere?.optString("L")?.takeIf { it.isNotBlank() }
+            ?: pronoteText(item, "nomMatiere")?.takeIf { it.isNotBlank() }
+            ?: pronoteText(item, "Matiere")?.takeIf { it.isNotBlank() }
+        val description = pronoteHtmlToText(
+            pronoteRichText(item, "descriptif")
+                ?: pronoteRichText(item, "commentaire")
+                ?: "",
+        )
+        val pieces = homeworkAttachments(item)
+        val due = parsePronoteDate(item.opt("PourLe"))
+            ?: parsePronoteDate(item.opt("pourLe"))
+            ?: parsePronoteDate(item.opt("Date"))
 
-        if (description.isBlank() && pieces.isEmpty()) return@mapNotNull null
+        // Une entrée seulement datée n'apprend rien à l'élève ; une entrée qui a
+        // une matière ou une date reste un devoir, même sans consigne rédigée.
+        if (description.isBlank() && pieces.isEmpty() && (subject == null || due == null)) {
+            return@mapNotNull null
+        }
 
         PronoteHomeworkDto(
             id = item.optString("N").takeIf { it.isNotBlank() },
             matiere = matiere?.optString("N")?.takeIf { it.isNotBlank() },
-            nomMatiere = matiere?.optString("L")?.takeIf { it.isNotBlank() }
-                ?: pronoteText(item, "nomMatiere")?.takeIf { it.isNotBlank() },
-            pourLe = parsePronoteDate(item.opt("PourLe")),
-            donneLe = parsePronoteDate(item.opt("DonneLe")),
+            nomMatiere = subject,
+            pourLe = due,
+            donneLe = parsePronoteDate(item.opt("DonneLe"))
+                ?: parsePronoteDate(item.opt("donneLe")),
             description = description,
-            fait = item.optBoolean("TAFFait", false),
+            fait = item.optBoolean("TAFFait", false) || item.optBoolean("fait", false),
             piecesJointes = pieces,
         )
     }.sortedWith(compareBy({ it.pourLe.orEmpty() }, { it.nomMatiere.orEmpty() }))
+
+/**
+ * Les devoirs d'une réponse `PageCahierDeTexte`, quel que soit l'emballage.
+ *
+ * Le protocole documente `ListeTravauxAFaire.V`, mais un serveur peut renommer
+ * la clé, l'imbriquer dans `data`, ou regrouper les devoirs par jour. Une seule
+ * de ces variantes suffisait à vider l'écran : on les accepte toutes.
+ */
+private fun homeworkItems(response: JSONObject): List<JSONObject> {
+    val containers = listOfNotNull(
+        response,
+        response.optJSONObject("data"),
+        response.optJSONObject("donnees"),
+    )
+    for (container in containers) {
+        for (key in HOMEWORK_LIST_KEYS) {
+            val entries = pronoteList(container, key)
+            if (entries.isNotEmpty()) return entries.flatMap(::expandHomework)
+        }
+    }
+    return emptyList()
+}
+
+private val HOMEWORK_LIST_KEYS = listOf(
+    "ListeTravauxAFaire",
+    "listeTravauxAFaire",
+    "TravauxAFaire",
+    "listeTravaux",
+)
+
+/** Descend d'un niveau quand les devoirs sont groupés par jour ou par semaine. */
+private fun expandHomework(item: JSONObject): List<JSONObject> {
+    val nested = HOMEWORK_GROUP_KEYS.firstNotNullOfOrNull { key ->
+        pronoteList(item, key).takeIf { it.isNotEmpty() }
+    }
+    return if (nested != null) nested.flatMap(::expandHomework) else listOf(item)
+}
+
+private val HOMEWORK_GROUP_KEYS = listOf(
+    "listeTravaux",
+    "listeTravauxAFaire",
+    "travaux",
+    "liste",
+)
+
+/** Noms des pièces jointes, jamais téléchargées depuis le connecteur. */
+private fun homeworkAttachments(item: JSONObject): List<String> =
+    pronoteList(item, "ListePieceJointe")
+        .ifEmpty { pronoteList(item, "listePieceJointe") }
+        .mapNotNull { piece ->
+            piece.optString("L").takeIf { it.isNotBlank() }
+                ?: piece.optString("nom").takeIf { it.isNotBlank() }
+        }
+
+/**
+ * Texte d'une consigne Pronote (`_T` 21), sous toutes ses formes.
+ *
+ * Selon le serveur, `descriptif` est une chaîne, un objet `{ "V": … }`, ou un
+ * tableau de fragments mis en forme : concaténer les feuilles textuelles évite
+ * de perdre la consigne, donc le devoir.
+ */
+private fun pronoteRichText(parent: JSONObject, key: String): String? {
+    val chunks = mutableListOf<String>()
+    fun collect(value: Any?) {
+        when (value) {
+            null, JSONObject.NULL -> Unit
+            is String -> value.trim().takeIf { it.isNotEmpty() }?.let { chunks += it }
+            is Number -> chunks += value.toString()
+            is JSONArray -> (0 until value.length()).forEach { collect(value.opt(it)) }
+            is JSONObject -> {
+                when {
+                    value.has("V") -> collect(value.opt("V"))
+                    value.has("L") -> collect(value.opt("L"))
+                    else -> value.keys().forEach { name ->
+                        if (name != "_T") collect(value.opt(name))
+                    }
+                }
+            }
+        }
+    }
+    collect(parent.opt(key))
+    return chunks.joinToString("\n").takeIf { it.isNotBlank() }
+}
 
 /**
  * Analyse le `listeAbsences` d'une réponse `PagePresence` (onglet 19).
