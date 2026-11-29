@@ -1,15 +1,15 @@
 {
-  "version": "1.6.17",
-  "codename": "Bitture",
-  "versionCode": 30,
-  "bundle": "index-Cy3ciGvZ.js",
+  "version": "1.6.18",
+  "codename": "Vergue",
+  "versionCode": 31,
+  "bundle": "index-CGFbogzS.js",
   "assetCount": 11,
-  "assetsSha256": "b3358c888788557ac4d2e4e930ac46860f422cd71871ec6a16ae15578b3225c5",
+  "assetsSha256": "0c889059a1bca19360b6a82966e61941f4aae4922960ec31a6f48e33b3dfc058",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "1.6.17",
-    "versionCode": 30,
+    "versionName": "1.6.18",
+    "versionCode": 31,
     "size": 13340508,
-    "sha256": "66237dfa5486ed014e338332305cfcf533f9fe2564704a7e80282791ac6f7683"
+    "sha256": "87318793679ab36783fd992071f650de191ae6de0ad448e5f3f69b92f4b89d7f"
   }
 }

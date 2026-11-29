@@ -412,13 +412,16 @@ class HomeViewModel(
 
         viewModelScope.launch {
             // Session restore is bounded so the UI never blocks on the network.
-            val restored = container.refreshSession.execute(accountId)
-            sessionValid = restored != null
-            if (restored != null) {
-                refreshAttendance(accountId)
-                sync(force = false)
-            } else {
-                showSessionBanner(accountId)
+            when (val restored = container.refreshSession.execute(accountId)) {
+                is PronoteResult.Success -> {
+                    sessionValid = true
+                    refreshAttendance(accountId)
+                    sync(force = false)
+                }
+                is PronoteResult.Failure -> {
+                    sessionValid = false
+                    showSessionBanner(accountId, restored.error)
+                }
             }
         }
     }
@@ -430,7 +433,7 @@ class HomeViewModel(
      * données figées et aucun moyen de se reconnecter : le bandeau porte
      * maintenant une action, et le formulaire reste à un appui.
      */
-    private fun showSessionBanner(accountId: String) {
+    private fun showSessionBanner(accountId: String, error: PronoteError) {
         val online = container.networkMonitor.isOnline()
         val periodId = container.getSelectedPeriod.execute(accountId)
         val cached = container.getCachedData.execute(accountId, periodId)
@@ -439,12 +442,15 @@ class HomeViewModel(
             applyCurrentState(online)
             return
         }
+        // La cause réelle, pas un « session expirée » générique : sans elle,
+        // impossible de distinguer un mot de passe refusé d'un compte bloqué
+        // ou d'un serveur injoignable quand on le signale depuis le téléphone.
         _state.value = HomeUiState.SyncIssue(
             snapshot = cached,
             average = container.calculateGeneralAverage.execute(cached),
             subjects = container.getSubjectRows.execute(cached),
-            message = PronoteError.SessionExpired.userMessage,
-            hint = PronoteError.SessionExpired.hint,
+            message = error.userMessage,
+            hint = error.hint,
             sessionExpired = true,
         )
     }
@@ -465,14 +471,27 @@ class HomeViewModel(
         val accountId = container.activeAccountId() ?: return
         viewModelScope.launch {
             setRefreshing(true)
-            val restored = container.refreshSession.execute(accountId, force = true)
-            if (restored != null) {
-                sessionValid = true
-                sync(force = true)
-                return@launch
+            when (val restored = container.refreshSession.execute(accountId, force = true)) {
+                is PronoteResult.Success -> {
+                    sessionValid = true
+                    sync(force = true)
+                }
+                is PronoteResult.Failure -> {
+                    sessionValid = false
+                    // Ressaisir un mot de passe ne règle ni un compte bloqué ni
+                    // un serveur en panne : dans ce cas on garde l'écran et on
+                    // affiche la vraie cause. Seuls un identifiant refusé, un
+                    // captcha ou un coffre vidé mènent au formulaire.
+                    val backToForm = restored.error is PronoteError.InvalidCredentials ||
+                        restored.error is PronoteError.CaptchaRequired ||
+                        restored.error is PronoteError.SessionExpired
+                    if (backToForm) {
+                        openLogin(accountId)
+                    } else {
+                        showSessionBanner(accountId, restored.error)
+                    }
+                }
             }
-            sessionValid = false
-            openLogin(accountId)
         }
     }
 

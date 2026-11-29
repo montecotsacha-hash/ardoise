@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.pronote.clay.PronoteApp
 import com.pronote.clay.core.Logger
+import com.pronote.clay.core.PronoteResult
 import com.pronote.clay.notifications.LocalNotifications
 
 /**
@@ -33,9 +34,14 @@ class SyncWorker(
             return androidx.work.ListenableWorker.Result.success()
         }
 
-        if (container.refreshSession.execute(accountId) == null) {
-            Logger.warn("Background sync skipped: session could not be restored")
-            return androidx.work.ListenableWorker.Result.retry()
+        when (val restored = container.refreshSession.execute(accountId)) {
+            is PronoteResult.Failure -> {
+                // La cause est journalisée telle quelle : « trop de tentatives »
+                // n'a rien à voir avec un serveur injoignable.
+                Logger.warn("Background sync skipped: ${restored.error.userMessage}")
+                return androidx.work.ListenableWorker.Result.retry()
+            }
+            is PronoteResult.Success -> Unit
         }
 
         val result = container.syncManager.sync(accountId)

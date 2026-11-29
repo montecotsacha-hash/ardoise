@@ -99,7 +99,10 @@ class GetCachedWeekUseCase(private val repository: PronoteRepository) {
 }
 
 class RefreshSessionUseCase(private val repository: PronoteRepository) {
-    /** [force] vient d'un geste de l'utilisateur : il court-circuite l'anti-rafale. */
+    /**
+     * [force] vient d'un geste de l'utilisateur : il court-circuite l'anti-rafale.
+     * La cause de l'échec remonte telle quelle (elle est affichée).
+     */
     suspend fun execute(accountId: String, force: Boolean = false) =
         repository.refreshSession(accountId, force)
 }

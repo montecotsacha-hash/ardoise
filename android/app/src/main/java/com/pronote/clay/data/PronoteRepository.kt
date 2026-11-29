@@ -65,8 +65,15 @@ interface PronoteRepository {
         password: String,
     ): PronoteResult<PronoteSession>
 
-    /** @param force reconnexion demandée par l'utilisateur (ignore l'anti-rafale). */
-    suspend fun refreshSession(accountId: String, force: Boolean = false): PronoteSession?
+    /**
+     * Tente de rétablir la session.
+     *
+     * L'échec est rendu avec sa cause : « trop de tentatives », serveur
+     * injoignable ou identifiants refusés se règlent différemment, et l'écran
+     * doit pouvoir le dire au lieu d'annoncer « session expirée » à tout propos.
+     * @param force reconnexion demandée par l'utilisateur (ignore l'anti-rafale).
+     */
+    suspend fun refreshSession(accountId: String, force: Boolean = false): PronoteResult<PronoteSession>
 
     /**
      * Instantané mémorisé, par défaut celui du dernier trimestre synchronisé.
@@ -194,8 +201,8 @@ class PronoteRepositoryImpl(
         return PronoteResult.Success(session)
     }
 
-    override suspend fun refreshSession(accountId: String, force: Boolean): PronoteSession? =
-        sessions.refreshSession(accountId, force)
+    override suspend fun refreshSession(accountId: String, force: Boolean): PronoteResult<PronoteSession> =
+        sessions.restoreSession(accountId, force)
 
     override fun availablePeriods(accountId: String): List<com.pronote.clay.domain.PeriodOption> =
         local.loadPeriods(accountId)

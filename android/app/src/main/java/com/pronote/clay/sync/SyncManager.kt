@@ -116,7 +116,7 @@ class SyncManager(
         while (attempts < SILENT_RECONNECTS) {
             val failure = result as? PronoteResult.Failure ?: break
             if (!isRecoverable(failure.error)) break
-            if (repository.refreshSession(accountId) == null) break
+            if (repository.refreshSession(accountId) is PronoteResult.Failure) break
             Logger.info("Session expirée : reconnexion puis nouvelle tentative")
             delay(RECONNECT_PAUSE_MS * (attempts + 1))
             result = repository.sync(accountId, periodId)

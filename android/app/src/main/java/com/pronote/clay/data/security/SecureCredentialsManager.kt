@@ -17,7 +17,7 @@ import com.pronote.clay.core.Logger
  * Prefer the session token over the password whenever the connector can issue
  * one: [StoredCredentials.password] stays null in that case.
  */
-class SecureCredentialsManager(context: Context) {
+class SecureCredentialsManager(context: Context) : com.pronote.clay.data.CredentialVault {
 
     data class StoredCredentials(
         val schoolUrl: String,
@@ -54,7 +54,7 @@ class SecureCredentialsManager(context: Context) {
         }
     }
 
-    fun save(accountId: String, credentials: StoredCredentials) {
+    override fun save(accountId: String, credentials: StoredCredentials) {
         prefs.edit()
             .putString(key(accountId, "url"), credentials.schoolUrl)
             .putString(key(accountId, "school"), credentials.schoolName)
@@ -66,7 +66,7 @@ class SecureCredentialsManager(context: Context) {
             .apply()
     }
 
-    fun load(accountId: String): StoredCredentials? {
+    override fun load(accountId: String): StoredCredentials? {
         val url = prefs.getString(key(accountId, "url"), null) ?: return null
         return StoredCredentials(
             schoolUrl = url,
@@ -79,7 +79,7 @@ class SecureCredentialsManager(context: Context) {
         )
     }
 
-    fun clear(accountId: String) {
+    override fun clear(accountId: String) {
         prefs.edit()
             .remove(key(accountId, "url"))
             .remove(key(accountId, "school"))

@@ -19,7 +19,7 @@ import com.pronote.clay.domain.PronoteSession
  */
 class SessionManager(
     private val connector: PronoteCompatibilityLayer,
-    private val vault: SecureCredentialsManager,
+    private val vault: CredentialVault,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
 
@@ -133,19 +133,17 @@ class SessionManager(
         stored: SecureCredentialsManager.StoredCredentials,
         auth: PronoteAuthResult,
     ): PronoteResult<PronoteSession> {
-        val minted = auth.token.takeIf { it.isNotBlank() }
-        // Un jeton n'est valable que pour l'identité d'appareil qui l'a obtenu.
-        // Garder l'ancien jeton en changeant d'uuid (l'ancien code le faisait)
-        // le faisait refuser dès la relance suivante : l'app retombait sur un
-        // login par mot de passe à chaque ouverture, jusqu'au blocage du compte.
-        val sameDevice = auth.deviceUuid == null || auth.deviceUuid == stored.deviceUuid
+        // Règle jeton/uuid : voir [SessionIdentity], testée à part. Un jeton n'est
+        // valable que pour l'identité d'appareil qui l'a obtenu.
+        val identity = SessionIdentity.stored(stored.token, stored.deviceUuid)
+            .rotated(auth.token, auth.deviceUuid)
         vault.save(
             accountId,
             stored.copy(
-                token = minted ?: stored.token.takeIf { sameDevice },
+                token = identity.token,
                 schoolName = auth.schoolName,
                 expiresAt = auth.expiresAt,
-                deviceUuid = auth.deviceUuid ?: stored.deviceUuid,
+                deviceUuid = identity.deviceUuid,
             ),
         )
         lastPasswordAttempt.remove(accountId)
@@ -175,6 +173,21 @@ class SessionManager(
             is PronoteResult.Success -> result.value
             is PronoteResult.Failure -> null
         }
+}
+
+/**
+ * Ce que [SessionManager] attend d'un coffre : lire, écrire, oublier.
+ *
+ * L'implémentation réelle chiffre avec Android Keystore ; les tests en ont une
+ * en mémoire. Sans cette couture, la règle jeton/uuid — le cœur du correctif de
+ * session — n'était vérifiable qu’avec un téléphone et un vrai compte PRONOTE.
+ */
+interface CredentialVault {
+    fun load(accountId: String): SecureCredentialsManager.StoredCredentials?
+
+    fun save(accountId: String, credentials: SecureCredentialsManager.StoredCredentials)
+
+    fun clear(accountId: String)
 }
 
 /** Fenêtre minimale entre deux tentatives par mot de passe. */

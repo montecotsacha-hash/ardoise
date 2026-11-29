@@ -74,9 +74,11 @@ class SyncManagerTest {
             password: String,
         ): PronoteResult<PronoteSession> = PronoteResult.Failure(PronoteError.InvalidCredentials)
 
-        override suspend fun refreshSession(accountId: String, force: Boolean): PronoteSession? {
+        override suspend fun refreshSession(accountId: String, force: Boolean): PronoteResult<PronoteSession> {
             restoreCount++
             return restoredSession
+                ?.let { PronoteResult.Success(it) }
+                ?: PronoteResult.Failure(PronoteError.SessionExpired)
         }
 
         override fun getCachedSnapshot(accountId: String, periodId: String?): SchoolSnapshot? = current
