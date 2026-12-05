@@ -600,7 +600,7 @@ class HomeViewModel(
         // seule fois. L'ancienne comparaison « avant / après » sonnait à
         // chaque heure, parce que l'estimation et l'officielle se relayaient.
         val averageAlert = container.activeAccountId()?.let { accountId ->
-            container.averageAlerts.takeAlert(accountId, snapshot.generalAverage)
+            container.averageAlerts.takeAlert(accountId, snapshot)
         }
 
         if (prefs.notifyNewGrades && result.newGrades.isNotEmpty()) {

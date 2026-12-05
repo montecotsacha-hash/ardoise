@@ -2,27 +2,34 @@ package com.pronote.clay.notifications
 
 import android.content.Context
 import com.pronote.clay.domain.AverageSource
-import com.pronote.clay.domain.GeneralAverage
+import com.pronote.clay.domain.SchoolSnapshot
 
 /**
  * Référence de la dernière moyenne annoncée, et décision d'alerte.
  *
- * Le bug : l'alerte comparait la moyenne fraîche au dernier instantané, qui
- * pouvait être notre PROPRE estimation (« calculée ») alors que le serveur,
- * lui, renvoyait sa valeur officielle. Les deux se relayaient donc à chaque
- * synchro — officielle 12,00 puis estimation 12,10 puis officielle 12,00 — et
- * chaque bascule dépassait le seuil de 0,05 : une notification par heure,
- * sans qu'une seule note soit arrivée.
+ * Deux travers se sont succédé ici :
+ *  - l'alerte comparait la moyenne fraîche au dernier instantané, qui pouvait
+ *    contenir notre PROPRE estimation au lieu de la valeur officielle ; les
+ *    deux se relayaient à chaque synchro et chaque bascule passait le seuil ;
+ *  - la référence était ensuite écrite en asynchrone, et rien n'exigeait que
+ *    des notes soient réellement arrivées. Une référence perdue (ou deux
+ *    valeurs officielles qui alternent) suffisait à sonner à chaque passage
+ *    du worker horaire.
  *
- * D'où la règle, plus étroite mais honnête : on n'annonce qu'une valeur
- * OFFICIELLE, et seulement si elle s'écarte de la dernière valeur officielle
- * annoncée pour le même trimestre. Une estimation ne parle jamais — c'est
- * notre calcul, pas le bulletin — et une même valeur ne sonne jamais deux
- * fois.
+ * La règle est maintenant vérifiable sans connaître la cause exacte : on
+ * n'annonce qu'une valeur OFFICIELLE, du même trimestre, à au moins 0,05 de la
+ * dernière valeur officielle annoncée, **et seulement si les notes ont changé
+ * depuis la dernière synchro**. Une moyenne qui ne bouge pas dans les données
+ * ne peut plus sonner, quel que soit le nombre de synchros. La référence est
+ * écrite de façon synchrone : le worker peut mourir juste après, elle survit.
  */
 class AverageAlerts(private val context: Context) {
 
-    data class Baseline(val value: Double, val period: String)
+    /**
+     * [grades] est l'empreinte des notes au moment de la référence ; null pour
+     * une référence écrite par une version antérieure (sans empreinte).
+     */
+    data class Baseline(val value: Double, val period: String, val grades: String?)
 
     /**
      * Corps de l'alerte à poster, ou null quand il n'y a rien de neuf à dire.
@@ -31,12 +38,20 @@ class AverageAlerts(private val context: Context) {
      * ne part : sinon la comparaison suivante se ferait contre une valeur
      * vieille de plusieurs heures.
      */
-    fun takeAlert(accountId: String, average: GeneralAverage?): String? {
-        if (average == null) return null
+    fun takeAlert(accountId: String, snapshot: SchoolSnapshot?): String? {
+        val average = snapshot?.generalAverage ?: return null
         val official = average.source == AverageSource.OFFICIAL && !average.value.isNaN()
         val baseline = baseline(accountId)
-        val worth = official && worthAnnouncing(average.value, average.period, baseline)
-        if (official) remember(accountId, average.value, average.period)
+        val grades = fingerprint(snapshot)
+
+        // Sans note nouvelle, « la moyenne a changé » est faux : c'est le
+        // calcul qui a bougé, pas le bulletin.
+        val gradesMoved = baseline?.grades?.let { it != grades } ?: true
+        val worth = official &&
+            gradesMoved &&
+            worthAnnouncing(average.value, average.period, baseline)
+
+        if (official) remember(accountId, average.value, average.period, grades)
         if (!worth) return null
 
         return LocalNotifications.averageChangeNotification(
@@ -48,13 +63,22 @@ class AverageAlerts(private val context: Context) {
     fun baseline(accountId: String): Baseline? {
         val raw = prefs().getString(key(accountId), null) ?: return null
         val parts = raw.split('|')
-        if (parts.size != 2) return null
-        val value = parts[0].toDoubleOrNull() ?: return null
-        return Baseline(value, parts[1])
+        val value = parts.getOrNull(0)?.toDoubleOrNull() ?: return null
+        return Baseline(
+            value = value,
+            period = parts.getOrNull(1).orEmpty(),
+            grades = parts.getOrNull(2),
+        )
     }
 
-    private fun remember(accountId: String, value: Double, period: String) {
-        prefs().edit().putString(key(accountId), "$value|$period").apply()
+    /**
+     * Écriture synchrone : `apply()` laissait la référence en mémoire, et un
+     * worker tué juste après sa synchro repartait de l'ancienne valeur — donc
+     * de la même alerte, chaque heure.
+     */
+    @Suppress("ApplySharedPref")
+    private fun remember(accountId: String, value: Double, period: String, grades: String) {
+        prefs().edit().putString(key(accountId), "$value|$period|$grades").commit()
     }
 
     private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -66,6 +90,17 @@ class AverageAlerts(private val context: Context) {
 
         /** Écart minimal entre deux moyennes pour valoir une alerte. */
         const val MIN_DELTA = 0.05
+
+        /**
+         * Empreinte des notes : identifiant, valeur, barème et coefficient. Un
+         * ajout, une correction ou une suppression la change ; rien d'autre.
+         */
+        fun fingerprint(snapshot: SchoolSnapshot): String {
+            val joined = snapshot.grades.joinToString(";") {
+                "${it.id}|${it.value}|${it.maxValue}|${it.coefficient}|${it.countsTowardAverage}"
+            }
+            return "${snapshot.grades.size}:${joined.hashCode()}"
+        }
 
         /**
          * Vrai quand l'écart mérite une alerte : une référence existe, elle

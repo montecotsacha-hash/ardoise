@@ -53,7 +53,7 @@ class SyncWorker(
             // comparerait à une valeur vieille de plusieurs heures.
             val averageAlert = container.averageAlerts.takeAlert(
                 accountId,
-                snapshot?.generalAverage,
+                snapshot,
             )
             if (snapshot != null && preferences.notifyNewGrades && result.newGrades.isNotEmpty()) {
                 val grade = result.newGrades.first()

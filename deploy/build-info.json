@@ -1,15 +1,15 @@
 {
-  "version": "2.1.2",
-  "codename": "Hachure",
-  "versionCode": 37,
-  "bundle": "index-B6ahmVoz.js",
+  "version": "2.1.3",
+  "codename": "Marque",
+  "versionCode": 38,
+  "bundle": "index-M7_SXSa_.js",
   "assetCount": 11,
-  "assetsSha256": "5a5249e0fe620112ea53c7947eb21a2a2f3dafde3a0e52b686b71466baa2182c",
+  "assetsSha256": "99016c11000ee35183ea407c228fa7a6aedf2d4f23278260f576e1f5d61826c9",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.1.2",
-    "versionCode": 37,
+    "versionName": "2.1.3",
+    "versionCode": 38,
     "size": 13324120,
-    "sha256": "5abefa1b4b69f53699e56867e08478ecd1697144730ca0d2fd5e4ff64503149b"
+    "sha256": "fe4f605497532fa0cce138c9910476f23259e5b30e75741d1c18daa90c966525"
   }
 }
