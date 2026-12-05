@@ -3,6 +3,8 @@ package com.pronote.clay.notifications
 import android.content.Context
 import com.pronote.clay.domain.AverageSource
 import com.pronote.clay.domain.SchoolSnapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Référence de la dernière moyenne annoncée, et décision d'alerte.
@@ -38,7 +40,7 @@ class AverageAlerts(private val context: Context) {
      * ne part : sinon la comparaison suivante se ferait contre une valeur
      * vieille de plusieurs heures.
      */
-    fun takeAlert(accountId: String, snapshot: SchoolSnapshot?): String? {
+    suspend fun takeAlert(accountId: String, snapshot: SchoolSnapshot?): String? {
         val average = snapshot?.generalAverage ?: return null
         val official = average.source == AverageSource.OFFICIAL && !average.value.isNaN()
         val baseline = baseline(accountId)
@@ -72,13 +74,19 @@ class AverageAlerts(private val context: Context) {
     }
 
     /**
-     * Écriture synchrone : `apply()` laissait la référence en mémoire, et un
-     * worker tué juste après sa synchro repartait de l'ancienne valeur — donc
-     * de la même alerte, chaque heure.
+     * Écriture durable, hors du fil principal.
+     *
+     * `apply()` rendait la main avant l'écriture disque : un worker tué juste
+     * après sa synchro repartait de l'ancienne valeur, donc de la même alerte,
+     * chaque heure. `commit()` garantit l'écriture, mais bloque l'appelant :
+     * il part donc sur le dispatcher IO, l'accueil ne saccade pas quand la
+     * synchro lancée depuis l'écran aboutit.
      */
     @Suppress("ApplySharedPref")
-    private fun remember(accountId: String, value: Double, period: String, grades: String) {
-        prefs().edit().putString(key(accountId), "$value|$period|$grades").commit()
+    private suspend fun remember(accountId: String, value: Double, period: String, grades: String) {
+        withContext(Dispatchers.IO) {
+            prefs().edit().putString(key(accountId), "$value|$period|$grades").commit()
+        }
     }
 
     private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -94,9 +102,13 @@ class AverageAlerts(private val context: Context) {
         /**
          * Empreinte des notes : identifiant, valeur, barème et coefficient. Un
          * ajout, une correction ou une suppression la change ; rien d'autre.
+         *
+         * Triée par identifiant : le serveur ne renvoie pas toujours les notes
+         * dans le même ordre, et deux listes identiques dans un ordre différent
+         * produisaient deux empreintes — donc une alerte à chaque synchro.
          */
         fun fingerprint(snapshot: SchoolSnapshot): String {
-            val joined = snapshot.grades.joinToString(";") {
+            val joined = snapshot.grades.sortedBy { it.id }.joinToString(";") {
                 "${it.id}|${it.value}|${it.maxValue}|${it.coefficient}|${it.countsTowardAverage}"
             }
             return "${snapshot.grades.size}:${joined.hashCode()}"

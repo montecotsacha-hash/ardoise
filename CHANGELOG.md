@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.1.4` — « Ourlet » — 5 décembre 2026 : l'alerte de moyenne ne dépend plus de l'ordre dans lequel le serveur renvoie les notes. L'empreinte des notes est triée par identifiant avant calcul ; sans ce tri, un bulletin identique présenté dans un autre ordre passait pour une arrivée de notes et faisait sonner l'alerte. L'écriture de la référence se fait désormais hors du fil principal, sur le dispatcher IO : une synchro lancée depuis l'accueil ne bloque plus l'affichage pendant l'enregistrement.
 - `2.1.3` — « Marque » — 5 décembre 2026 : plus de notification de moyenne toutes les heures alors qu'elle n'a pas bougé. La référence de comparaison était écrite en asynchrone — un worker tué juste après sa synchro repartait de l'ancienne valeur — et rien n'exigeait qu'une note soit arrivée : deux valeurs officielles qui alternent suffisaient à sonner. L'alerte n'exige plus seulement que la moyenne officielle diffère de la dernière annoncée, mais aussi que les notes aient changé depuis la synchro précédente ; la référence est écrite de façon synchrone. Une moyenne stable dans les données ne peut donc plus sonner, quel que soit le nombre de passages du worker.
 - `2.1.2` — « Hachure » — 5 décembre 2026 : la carte de moyenne tient sur 360 dp avec la police système agrandie. À 1,5× le chiffre à deux décimales était rogné et l'unité se collait dessus ; à 2× les libellés s'empilaient lettre par lettre. Le nombre se met désormais à l'échelle de la place restante, et la variation descend sous la moyenne au lieu de la comprimer. Trois captures le vérifient, à 1×, 1,5× et 2×.
 - `2.1.1` — « Gabarit » — 5 décembre 2026 : la moyenne s'affiche avec deux décimales (« 15,42 » au lieu de « 15,4 »). L'arrondi au dixième masquait les écarts réels entre deux moyennes proches — une note qui fait bouger la moyenne de 0,04 restait invisible. Partout où la moyenne apparaît : accueil, objectif, moyennes par matière, widgets et notifications.
@@ -45,4 +46,4 @@ la navigation et au papier — rien de plus.
 - `Carré`
 - `Filigrane`
 - `Gabarit`
-- `Ourlet`
+- `Cabestan`

@@ -592,7 +592,7 @@ class HomeViewModel(
         }
     }
 
-    private fun emitNotifications(result: SyncManager.SyncResult) {
+    private suspend fun emitNotifications(result: SyncManager.SyncResult) {
         val prefs = _preferences.value
         val snapshot = result.snapshot ?: return
 

@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.runBlocking
 
 /**
  * L'alerte de moyenne ne parle qu'une fois par vraie évolution.
@@ -29,6 +30,9 @@ import org.robolectric.annotation.Config
 class AverageAlertsTest {
 
     private fun alerts() = AverageAlerts(RuntimeEnvironment.getApplication())
+
+    private fun AverageAlerts.take(account: String, snapshot: SchoolSnapshot?): String? =
+        runBlocking { takeAlert(account, snapshot) }
 
     private fun grade(id: String = "g1", value: Double = 12.0) = Grade(
         id = id,
@@ -62,7 +66,7 @@ class AverageAlertsTest {
 
     @Test
     fun `la première moyenne officielle pose la référence sans sonner`() {
-        assertNull(alerts().takeAlert("compte-reference", snapshot(12.0)))
+        assertNull(alerts().take("compte-reference", snapshot(12.0)))
     }
 
     @Test
@@ -70,12 +74,12 @@ class AverageAlertsTest {
         val account = "compte-oscillation"
         val alerts = alerts()
 
-        assertNull(alerts.takeAlert(account, snapshot(12.00)))
+        assertNull(alerts.take(account, snapshot(12.00)))
         // PRONOTE n'a pas recalculé : l'écran affiche l'estimation locale.
-        assertNull(alerts.takeAlert(account, snapshot(12.10, source = AverageSource.CALCULATED)))
-        assertNull(alerts.takeAlert(account, snapshot(12.00)))
-        assertNull(alerts.takeAlert(account, snapshot(12.10, source = AverageSource.CALCULATED)))
-        assertNull(alerts.takeAlert(account, snapshot(12.00)))
+        assertNull(alerts.take(account, snapshot(12.10, source = AverageSource.CALCULATED)))
+        assertNull(alerts.take(account, snapshot(12.00)))
+        assertNull(alerts.take(account, snapshot(12.10, source = AverageSource.CALCULATED)))
+        assertNull(alerts.take(account, snapshot(12.00)))
     }
 
     /**
@@ -88,10 +92,10 @@ class AverageAlertsTest {
         val account = "compte-heure"
         val alerts = alerts()
 
-        assertNull(alerts.takeAlert(account, snapshot(12.00)))
+        assertNull(alerts.take(account, snapshot(12.00)))
         repeat(8) { round ->
             val oscillating = if (round % 2 == 0) 12.10 else 12.00
-            assertNull(alerts.takeAlert(account, snapshot(oscillating)))
+            assertNull(alerts.take(account, snapshot(oscillating)))
         }
     }
 
@@ -101,13 +105,13 @@ class AverageAlertsTest {
         val alerts = alerts()
         val before = listOf(grade("g1", 12.0))
 
-        assertNull(alerts.takeAlert(account, snapshot(12.00, grades = before)))
+        assertNull(alerts.take(account, snapshot(12.00, grades = before)))
         // Une deuxième note arrive, l'officielle monte et les notes changent.
         val after = before + grade("g2", 16.0)
-        assertNotNull(alerts.takeAlert(account, snapshot(12.20, grades = after)))
+        assertNotNull(alerts.take(account, snapshot(12.20, grades = after)))
         // La même valeur ne sonne pas deux fois, même plusieurs heures après.
-        assertNull(alerts.takeAlert(account, snapshot(12.20, grades = after)))
-        assertNull(alerts.takeAlert(account, snapshot(12.20, grades = after)))
+        assertNull(alerts.take(account, snapshot(12.20, grades = after)))
+        assertNull(alerts.take(account, snapshot(12.20, grades = after)))
     }
 
     @Test
@@ -115,8 +119,8 @@ class AverageAlertsTest {
         val account = "compte-correction"
         val alerts = alerts()
 
-        assertNull(alerts.takeAlert(account, snapshot(12.00, grades = listOf(grade("g1", 12.0)))))
-        assertNotNull(alerts.takeAlert(account, snapshot(14.00, grades = listOf(grade("g1", 14.0)))))
+        assertNull(alerts.take(account, snapshot(12.00, grades = listOf(grade("g1", 12.0)))))
+        assertNotNull(alerts.take(account, snapshot(14.00, grades = listOf(grade("g1", 14.0)))))
     }
 
     @Test
@@ -124,11 +128,11 @@ class AverageAlertsTest {
         val account = "compte-recalcul"
         val alerts = alerts()
 
-        assertNull(alerts.takeAlert(account, snapshot(12.00)))
+        assertNull(alerts.take(account, snapshot(12.00)))
         // Recalcul serveur seul : rien n'est arrivé dans le bulletin, on se
         // tait au lieu de réveiller l'élève.
-        assertNull(alerts.takeAlert(account, snapshot(12.40)))
-        assertNull(alerts.takeAlert(account, snapshot(12.40)))
+        assertNull(alerts.take(account, snapshot(12.40)))
+        assertNull(alerts.take(account, snapshot(12.40)))
     }
 
     @Test
@@ -137,8 +141,8 @@ class AverageAlertsTest {
         val alerts = alerts()
         val grades = listOf(grade())
 
-        assertNull(alerts.takeAlert(account, snapshot(12.00, grades = grades)))
-        assertNull(alerts.takeAlert(account, snapshot(12.02, grades = grades + grade("g2", 12.04))))
+        assertNull(alerts.take(account, snapshot(12.00, grades = grades)))
+        assertNull(alerts.take(account, snapshot(12.02, grades = grades + grade("g2", 12.04))))
     }
 
     @Test
@@ -146,16 +150,37 @@ class AverageAlertsTest {
         val account = "compte-trimestre"
         val alerts = alerts()
 
-        assertNull(alerts.takeAlert(account, snapshot(12.00, period = "T2")))
-        assertNull(alerts.takeAlert(account, snapshot(14.00, period = "T1")))
+        assertNull(alerts.take(account, snapshot(12.00, period = "T2")))
+        assertNull(alerts.take(account, snapshot(14.00, period = "T1")))
         // Le choix de trimestre est désormais la référence : une note
         // nouvelle dans ce trimestre sonne, elle.
         assertNotNull(
-            alerts.takeAlert(
+            alerts.take(
                 account,
                 snapshot(14.50, period = "T1", grades = listOf(grade("g9", 14.5))),
             ),
         )
+    }
+
+    /**
+     * Le serveur ne renvoie pas les notes dans un ordre stable. Deux listes
+     * identiques mais ordonnées différemment doivent donner la même empreinte,
+     * sinon chaque synchro ressemble à une arrivée de notes.
+     */
+    @Test
+    fun `l'ordre des notes ne change pas l'empreinte`() {
+        val a = grade("g1", 12.0)
+        val b = grade("g2", 15.0)
+        val direct = snapshot(13.50, grades = listOf(a, b))
+        val reversed = snapshot(13.50, grades = listOf(b, a))
+
+        assertEquals(AverageAlerts.fingerprint(direct), AverageAlerts.fingerprint(reversed))
+
+        val account = "compte-ordre"
+        val alerts = alerts()
+        assertNull(alerts.take(account, direct))
+        // Même bulletin, autre ordre : la moyenne n'a pas bougé, on se tait.
+        assertNull(alerts.take(account, reversed))
     }
 
     @Test
@@ -163,7 +188,7 @@ class AverageAlertsTest {
         val account = "compte-durable"
         val alerts = alerts()
 
-        assertNull(alerts.takeAlert(account, snapshot(12.00)))
+        assertNull(alerts.take(account, snapshot(12.00)))
         // Un nouveau processus (donc une nouvelle instance) relit la référence :
         // sans écriture durable, un worker tué juste après sa synchro
         // repartirait de l'ancienne valeur, chaque heure.

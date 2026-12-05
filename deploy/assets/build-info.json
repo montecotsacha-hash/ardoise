@@ -1,15 +1,15 @@
 {
-  "version": "2.1.3",
-  "codename": "Marque",
-  "versionCode": 38,
-  "bundle": "index-M7_SXSa_.js",
+  "version": "2.1.4",
+  "codename": "Ourlet",
+  "versionCode": 39,
+  "bundle": "index-D6UDQ3aS.js",
   "assetCount": 11,
-  "assetsSha256": "99016c11000ee35183ea407c228fa7a6aedf2d4f23278260f576e1f5d61826c9",
+  "assetsSha256": "16f9f650297b0d7e282ec12899cd6dd260bc1e5ab2001fe19f137f691fad09d3",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.1.3",
-    "versionCode": 38,
+    "versionName": "2.1.4",
+    "versionCode": 39,
     "size": 13324120,
-    "sha256": "78d677718dd26bea53246bb05aee68282bea6ea1b03dfce4dba4e5cb16be7a42"
+    "sha256": "ede472a38a7350ba5dd6e95dc713b081f56aa4135803eae8f324b0fe5ea97747"
   }
 }
