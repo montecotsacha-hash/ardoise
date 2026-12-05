@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -89,6 +90,16 @@ class AverageCardLayoutTest {
         // mesure porterait sur « 0,00 ».
         composeRule.mainClock.advanceTimeBy(1_500)
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `le simulateur de note s'ouvre sur la carte`() {
+        render(fontScale = 1f)
+        composeRule.onNodeWithText("Et si…").performClick()
+        composeRule.mainClock.advanceTimeBy(600)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Note /20").assertExists()
+        composeRule.onNodeWithText("Coefficient").assertExists()
     }
 
     @Test

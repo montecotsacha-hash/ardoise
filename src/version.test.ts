@@ -24,6 +24,22 @@ describe("nommage des versions", () => {
     expect(new Set(versions).size).toBe(versions.length);
   });
 
+  // La réserve promettait `Carré`, `Filigrane`, `Gabarit` et `Étrave`, déjà
+  // donnés : c'est ainsi qu'un nom a pu être repris. Chaque nom proposé doit
+  // être libre, et aucun ne doit apparaître deux fois.
+  it("ne propose dans la réserve que des noms jamais donnés", () => {
+    const reserve = (changelog.split("## Liste de réserve")[1] ?? "")
+      .split("\n")
+      .map((line) => /^- `([^`]+)`$/.exec(line.trim())?.[1])
+      .filter((name) => name !== undefined);
+
+    expect(reserve.length).toBeGreaterThan(0);
+    expect(new Set(reserve).size).toBe(reserve.length);
+
+    const used = new Set(entries.map((entry) => entry.name));
+    expect(reserve.filter((name) => used.has(name))).toEqual([]);
+  });
+
   it("garde le site, le journal et le build Android sur la même version", () => {
     expect(changelog).toContain(`- \`${VERSION}\` — « ${VERSION_CODENAME} »`);
     expect(gradle).toContain(`versionName = "${VERSION}"`);

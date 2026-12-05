@@ -1045,6 +1045,10 @@ internal fun AverageCard(
                         },
                         tint = MaterialTheme.colorScheme.onPrimary,
                     )
+                    AverageSimulator(
+                        average = average,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
                 }
             }
 
@@ -1097,6 +1101,113 @@ internal fun AverageCard(
                         delta(Alignment.End)
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Simulateur « et si j'avais …/20 coefficient … ? ».
+ *
+ * Il ajoute une note hypothétique à la moyenne pondérée du bulletin déjà
+ * chargé et affiche le résultat. Rien n'est enregistré, aucune requête : le
+ * calcul est local, et l'écran le dit (« estimation locale »). C'est la
+ * question que se pose un élève avant un contrôle, et le bulletin porte déjà
+ * tous les coefficients nécessaires.
+ */
+@Composable
+private fun AverageSimulator(
+    average: com.pronote.clay.domain.AverageSummary,
+    tint: androidx.compose.ui.graphics.Color,
+) {
+    var open by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
+    var coefficient by remember { mutableStateOf("1") }
+
+    val noteValue = note.replace(',', '.').trim().toDoubleOrNull()
+    val coefficientValue = coefficient.replace(',', '.').trim().toDoubleOrNull()
+    val simulated = if (noteValue != null && coefficientValue != null) {
+        com.pronote.clay.core.AverageCalculator.simulatedAverage(
+            current = average.value,
+            totalWeight = average.totalWeight,
+            value = noteValue,
+            coefficient = coefficientValue,
+        )
+    } else {
+        null
+    }
+
+    val fieldColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+        focusedTextColor = tint,
+        unfocusedTextColor = tint,
+        focusedBorderColor = tint,
+        unfocusedBorderColor = tint.copy(alpha = 0.35f),
+        cursorColor = tint,
+        focusedLabelColor = tint,
+        unfocusedLabelColor = tint.copy(alpha = 0.7f),
+    )
+    val fieldOptions = androidx.compose.foundation.text.KeyboardOptions(
+        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+    )
+    val digits = { entered: String ->
+        entered.filter { it.isDigit() || it == ',' || it == '.' }.take(4)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+    ) {
+        ClayPill(
+            text = if (open) "Et si… · fermer" else "Et si…",
+            tint = tint,
+            onClick = { open = !open },
+        )
+        AnimatedVisibility(visible = open) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = note,
+                        onValueChange = { note = digits(it) },
+                        label = { Text("Note /20") },
+                        singleLine = true,
+                        keyboardOptions = fieldOptions,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = coefficient,
+                        onValueChange = { coefficient = digits(it) },
+                        label = { Text("Coefficient") },
+                        singleLine = true,
+                        keyboardOptions = fieldOptions,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Text(
+                    when {
+                        average.totalWeight <= 0.0 ->
+                            "Pas encore de note comptée : impossible d'estimer."
+                        simulated == null ->
+                            "Une note entre 0 et 20, un coefficient supérieur à 0."
+                        else ->
+                            "Moyenne estimée : " +
+                                com.pronote.clay.core.AverageCalculator.formatAverage(simulated) +
+                                "/20 (" +
+                                com.pronote.clay.core.AverageCalculator.formatDelta(
+                                    simulated - average.value,
+                                ) +
+                                " pt) — estimation locale"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tint.copy(alpha = 0.9f),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
     }

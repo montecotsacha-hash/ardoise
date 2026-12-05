@@ -1,15 +1,15 @@
 {
-  "version": "2.1.6",
-  "codename": "Trémie",
-  "versionCode": 41,
-  "bundle": "index-Bv0rwt1A.js",
+  "version": "2.1.7",
+  "codename": "Drosse",
+  "versionCode": 42,
+  "bundle": "index-axpalG9J.js",
   "assetCount": 11,
-  "assetsSha256": "293a67a18c37512bfdd1275773d139c689466aa32f554b983a1ec9af1614be0a",
+  "assetsSha256": "005eda851f1f5f17a86ef27ccb7908ee24ecde30828a496abf8257a062bf046c",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.1.6",
-    "versionCode": 41,
-    "size": 13324120,
-    "sha256": "538bf6aa009a37aa0572ca4d5192b7a54df9ef1fa7af10c3bde28b2363efe3d6"
+    "versionName": "2.1.7",
+    "versionCode": 42,
+    "size": 13340504,
+    "sha256": "60fda7d8021d07cadb5d480563c37c40badbccdb9a20b4b40f9defc4b92eb839"
   }
 }
