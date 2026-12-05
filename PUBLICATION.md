@@ -42,8 +42,8 @@ un compte Play public personnel gratuit :
 | `applicationId`             | `com.pronote.clay`                                                                         |
 | Version                     | 2.1.5 « Cabestan » (versionCode 40)                                                     |
 | Android minimum / cible     | API 26 (8.0) / API 35                                                                      |
-| APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `0200d4253fb81ebd031a486cb2cefccb7cb95fb1463c288bd72228d714f2630f` |
-| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `44c91aadcdfaa08dc25b5a4c039ab35b9721b39000be46e4d2c10fe5c6eaf895` |
+| APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `13471325a92bbf1f6488208676ddfa4f886f17cb12dd8e2dc37465a7685d2240` |
+| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `a0ecd98104894afeee468008e1f9eb4a8d051210746542f52862e0ad68e4c57d` |
 | Clé d'upload                | `android/app/upload-keystore.jks` (RSA 4096, valable 30 ans, créée le 14/11/2026), hors git |
 | Mots de passe de la clé     | `android/app/keystore.properties`, hors git                                                |
 | Captures d'écran            | `screenshots/app/` — captures réelles de l'app sur émulateur 720×1560 (Play, magasins, Github) |
