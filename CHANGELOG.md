@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.0.2` — « Carré » — 5 décembre 2026 : fin de la notification de moyenne toutes les heures. L'alerte comparait la moyenne fraîche au dernier instantané, qui contenait parfois notre estimation au lieu de la valeur officielle ; les deux se relayaient à chaque synchro et chaque bascule passait le seuil. Elle ne part plus que sur une valeur officielle, comparée à la dernière valeur officielle annoncée du même trimestre, et une même moyenne ne sonne jamais deux fois.
 - `2.0.1` — « Traquet » — 29 novembre 2026 : le trimestre choisi est retenu dès la sélection, plus au retour d'une synchro réussie. Il suffisait d'ouvrir un trimestre sans réseau — ou avec une session morte — pour que l'application rouvre l'ancien au lancement suivant, sans un mot. Le choix survit maintenant à l'échec, et un test le vérifie sur une collecte qui ne peut pas aboutir.
 - `2.0.0` — « Écoute » — 29 novembre 2026 : version finale, issue d'un audit complet du code. Trois défauts réels corrigés — les widgets et le bandeau d'échec lisaient le cache hors trimestre et affichaient donc une autre moyenne que l'écran ; « Supprimer mes données » pouvait emporter le cache d'un second compte dont l'identifiant partageait le préfixe ; les widgets ne se redessinaient pas quand le téléphone passait en mode sombre alors que l'app suit le système. La lecture d'instantané ne passe plus que par `AppContainer.currentSnapshot`, couverte par deux tests.
 - `1.6.18` — « Vergue » — 29 novembre 2026 : quand la reconnexion échoue, l'écran dit enfin pourquoi — compte bloqué, serveur injoignable, identifiants refusés — au lieu d'annoncer « session expirée » à tout propos. La règle qui décide si la session survit à une relance (le jeton mobile n'est valable que pour l'identité d'appareil qui l'a obtenu) est isolée et couverte par des tests, et le coffre comme le connecteur sont désormais vérifiables sans téléphone : c'est ce même correctif qui repassait par un mot de passe à chaque ouverture.
@@ -39,3 +40,4 @@ la navigation et au papier — rien de plus.
 
 - `Carré`
 - `Filigrane`
+- `Gabarit`

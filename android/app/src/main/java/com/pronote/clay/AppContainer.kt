@@ -50,6 +50,9 @@ class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
 
+    /** Référence des moyennes annoncées : une valeur, jamais deux fois. */
+    val averageAlerts = com.pronote.clay.notifications.AverageAlerts(appContext)
+
     /** True only for a debuggable build — never for a published APK. */
     private val isDebuggable: Boolean =
         (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0

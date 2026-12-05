@@ -596,6 +596,13 @@ class HomeViewModel(
         val prefs = _preferences.value
         val snapshot = result.snapshot ?: return
 
+        // Même référence que le worker : une valeur officielle, annoncée une
+        // seule fois. L'ancienne comparaison « avant / après » sonnait à
+        // chaque heure, parce que l'estimation et l'officielle se relayaient.
+        val averageAlert = container.activeAccountId()?.let { accountId ->
+            container.averageAlerts.takeAlert(accountId, snapshot.generalAverage)
+        }
+
         if (prefs.notifyNewGrades && result.newGrades.isNotEmpty()) {
             val grade = result.newGrades.first()
             val subject = snapshot.subjects.find { it.id == grade.subjectId }
@@ -608,15 +615,11 @@ class HomeViewModel(
             return
         }
 
-        val previous = result.previousAverage
-        val next = result.nextAverage
-        if (prefs.notifyAverageChange && previous != null && next != null &&
-            kotlin.math.abs(next - previous) >= 0.05
-        ) {
+        if (prefs.notifyAverageChange && averageAlert != null) {
             _events.value = HomeEvent.Notify(
                 PendingNotification(
                     title = "Ta moyenne a changé",
-                    body = LocalNotifications.averageChangeNotification(next, previous),
+                    body = averageAlert,
                 ),
             )
         }

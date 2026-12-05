@@ -1,15 +1,15 @@
 {
-  "version": "2.0.1",
-  "codename": "Traquet",
-  "versionCode": 33,
-  "bundle": "index-aO61OD07.js",
+  "version": "2.0.2",
+  "codename": "Carré",
+  "versionCode": 34,
+  "bundle": "index-NIQBRaj2.js",
   "assetCount": 11,
-  "assetsSha256": "ec6ff24b3af1773e912b098ff812c2fc27ae8fd2373074add7d5fb959da8b9f8",
+  "assetsSha256": "358b992563431d64edc2332a6f7b4c9fe31d732f8a910fdfc7db8a5a9a62b401",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.0.1",
-    "versionCode": 33,
+    "versionName": "2.0.2",
+    "versionCode": 34,
     "size": 13340504,
-    "sha256": "86eea42e2953d795ac0a141304b8b4a2440d18a551e24c1170c7017a19665841"
+    "sha256": "65447e607a9a33edeb75e75f03730e190029981d2f6871cf211dcd05e540ee35"
   }
 }

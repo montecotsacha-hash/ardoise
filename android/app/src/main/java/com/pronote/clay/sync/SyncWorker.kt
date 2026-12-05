@@ -48,6 +48,13 @@ class SyncWorker(
         if (result.ok) {
             val preferences = container.preferences.load()
             val snapshot = result.snapshot
+            // La référence de moyenne avance à CHAQUE synchro réussie, même
+            // quand c'est une note qui est annoncée : sinon l'alerte suivante
+            // comparerait à une valeur vieille de plusieurs heures.
+            val averageAlert = container.averageAlerts.takeAlert(
+                accountId,
+                snapshot?.generalAverage,
+            )
             if (snapshot != null && preferences.notifyNewGrades && result.newGrades.isNotEmpty()) {
                 val grade = result.newGrades.first()
                 val subject = snapshot.subjects.find { it.id == grade.subjectId }
@@ -56,18 +63,11 @@ class SyncWorker(
                     "Nouvelle note",
                     LocalNotifications.newGradeNotification(grade, subject),
                 )
-            } else if (
-                preferences.notifyAverageChange &&
-                result.previousAverage != null && result.nextAverage != null &&
-                kotlin.math.abs(result.nextAverage - result.previousAverage) >= 0.05
-            ) {
+            } else if (preferences.notifyAverageChange && averageAlert != null) {
                 LocalNotifications.notify(
                     applicationContext,
                     "Ta moyenne a changé",
-                    LocalNotifications.averageChangeNotification(
-                        result.nextAverage,
-                        result.previousAverage,
-                    ),
+                    averageAlert,
                 )
             }
         }
