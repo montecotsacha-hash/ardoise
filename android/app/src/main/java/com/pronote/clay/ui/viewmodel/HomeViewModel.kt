@@ -16,6 +16,7 @@ import com.pronote.clay.domain.SchoolSnapshot
 import com.pronote.clay.domain.SubjectRow
 import com.pronote.clay.data.remote.UpdateChecker
 import com.pronote.clay.data.remote.UpdateStatus
+import com.pronote.clay.notifications.AverageAlerts
 import com.pronote.clay.notifications.LocalNotifications
 import com.pronote.clay.notifications.PendingNotification
 import com.pronote.clay.sync.SyncManager
@@ -590,6 +591,17 @@ class HomeViewModel(
             }
             else -> setRefreshing(false)
         }
+    }
+
+    /** Journal des décisions d'alerte de moyenne, la plus récente d'abord. */
+    fun averageAlertLog(): List<AverageAlerts.Decision> =
+        container.activeAccountId()
+            ?.let { container.averageAlerts.decisions(it) }
+            .orEmpty()
+
+    fun clearAverageAlertLog() {
+        val accountId = container.activeAccountId() ?: return
+        viewModelScope.launch { container.averageAlerts.clearDecisions(accountId) }
     }
 
     private suspend fun emitNotifications(result: SyncManager.SyncResult) {

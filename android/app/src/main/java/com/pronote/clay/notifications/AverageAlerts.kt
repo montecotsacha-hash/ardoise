@@ -1,41 +1,64 @@
 package com.pronote.clay.notifications
 
 import android.content.Context
+import com.pronote.clay.core.AverageCalculator
 import com.pronote.clay.domain.AverageSource
 import com.pronote.clay.domain.Grade
 import com.pronote.clay.domain.SchoolSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
- * Référence de la dernière moyenne annoncée, et décision d'alerte.
+ * Référence de la dernière moyenne annoncée, décision d'alerte, et journal de
+ * ces décisions.
  *
- * Deux travers se sont succédé ici :
+ * Trois travers se sont succédé ici :
  *  - l'alerte comparait la moyenne fraîche au dernier instantané, qui pouvait
- *    contenir notre PROPRE estimation au lieu de la valeur officielle ; les
- *    deux se relayaient à chaque synchro et chaque bascule passait le seuil ;
- *  - la référence était ensuite écrite en asynchrone, et rien n'exigeait que
- *    des notes soient réellement arrivées. Une référence perdue (ou deux
- *    valeurs officielles qui alternent) suffisait à sonner à chaque passage
- *    du worker horaire.
+ *    contenir notre PROPRE estimation au lieu de la valeur officielle ;
+ *  - la référence était écrite en asynchrone, et rien n'exigeait que des notes
+ *    soient réellement arrivées : deux valeurs officielles qui alternent
+ *    sonnaient à chaque passage du worker horaire ;
+ *  - l'empreinte des notes servait de garde, alors que la détection des notes
+ *    nouvelles dit la même chose en mieux — elle compare des ensembles
+ *    d'identifiants, donc l'ordre de renvoi du serveur ne la fausse pas. Cette
+ *    garde redondante a été supprimée.
  *
  * La règle est maintenant vérifiable sans connaître la cause exacte : on
  * n'annonce qu'une valeur OFFICIELLE, du même trimestre, à au moins 0,05 de la
  * dernière valeur officielle annoncée, **et seulement si une note nouvelle a
- * été détectée dans cette synchro** (`newGrades`). Cette détection compare des
- * ensembles d'identifiants : l'ordre dans lequel le serveur renvoie les notes
- * ne peut ni la déclencher ni la fausser. Une moyenne stable dans les données
- * ne peut donc plus sonner, quel que soit le nombre de synchros. La référence
- * est écrite avec `commit()`, hors du fil principal : le worker peut mourir
- * juste après, elle survit.
+ * été détectée dans cette synchro** (`newGrades`). La référence est écrite avec
+ * `commit()`, hors du fil principal : le worker peut mourir juste après, elle
+ * survit.
+ *
+ * Chaque appel laisse une [Decision] : quand une notification part alors qu'on
+ * ne l'attendait pas, c'est là qu'on lit la valeur, la référence et la raison.
  */
 class AverageAlerts(private val context: Context) {
 
     /**
-     * [grades] est l'empreinte des notes au moment de la référence ; null pour
-     * une référence écrite par une version antérieure (sans empreinte).
+     * Dernière moyenne officielle connue, et son trimestre. Sert de point de
+     * comparaison ; ce n'est pas forcément la dernière valeur *annoncée*.
      */
-    data class Baseline(val value: Double, val period: String, val grades: String?)
+    data class Baseline(val value: Double, val period: String)
+
+    /**
+     * Ce qu'a décidé l'application lors d'une synchro, en clair : ce qu'elle
+     * avait sous les yeux (valeur, source, trimestre, référence, notes
+     * nouvelles) et la conclusion.
+     */
+    data class Decision(
+        val at: Long,
+        val average: String,
+        val source: String,
+        val period: String,
+        val baseline: String,
+        val newGrades: Int,
+        val outcome: String,
+    ) {
+        /** Vrai si cette décision a effectivement posté une notification. */
+        val posted: Boolean get() = outcome == ANNOUNCED
+    }
 
     /**
      * Corps de l'alerte à poster, ou null quand il n'y a rien de neuf à dire.
@@ -49,22 +72,27 @@ class AverageAlerts(private val context: Context) {
         snapshot: SchoolSnapshot?,
         newGrades: List<Grade>,
     ): String? {
-        val average = snapshot?.generalAverage ?: return null
-        val official = average.source == AverageSource.OFFICIAL && !average.value.isNaN()
+        val average = snapshot?.generalAverage
         val baseline = baseline(accountId)
-        val grades = fingerprint(snapshot)
+        val official = average != null &&
+            average.source == AverageSource.OFFICIAL &&
+            !average.value.isNaN()
 
-        // Sans note nouvelle, « la moyenne a changé » est faux : c'est le
-        // calcul qui a bougé, pas le bulletin. C'était le dernier chemin qui
-        // laissait sonner deux valeurs officielles alternantes à chaque synchro.
-        val gradesMoved = baseline?.grades?.let { it != grades } ?: true
-        val worth = official &&
-            newGrades.isNotEmpty() &&
-            gradesMoved &&
-            worthAnnouncing(average.value, average.period, baseline)
+        // Une seule liste de raisons, dans l'ordre où elles décident : le
+        // journal dit exactement ce qui a manqué.
+        val reason = when {
+            average == null -> "aucune moyenne dans la synchro"
+            !official -> "moyenne calculée, pas officielle"
+            newGrades.isEmpty() -> "aucune note nouvelle"
+            baseline == null -> "aucune référence"
+            baseline.period != average.period -> "autre trimestre que la référence"
+            abs(average.value - baseline.value) < MIN_DELTA -> "écart sous 0,05"
+            else -> null
+        }
 
-        if (official) remember(accountId, average.value, average.period, grades)
-        if (!worth) return null
+        if (official) remember(accountId, average.value, average.period)
+        record(accountId, decision(average, baseline, newGrades.size, reason))
+        if (reason != null || average == null) return null
 
         return LocalNotifications.averageChangeNotification(
             average.value,
@@ -76,63 +104,120 @@ class AverageAlerts(private val context: Context) {
         val raw = prefs().getString(key(accountId), null) ?: return null
         val parts = raw.split('|')
         val value = parts.getOrNull(0)?.toDoubleOrNull() ?: return null
-        return Baseline(
-            value = value,
-            period = parts.getOrNull(1).orEmpty(),
-            grades = parts.getOrNull(2),
-        )
+        return Baseline(value = value, period = parts.getOrNull(1).orEmpty())
+    }
+
+    /** Les dernières décisions, la plus récente d'abord. */
+    fun decisions(accountId: String): List<Decision> {
+        val raw = prefs().getString(decisionsKey(accountId), null) ?: return emptyList()
+        return raw.split('\n').mapNotNull { line ->
+            val f = line.split(SEP)
+            if (f.size != 7) return@mapNotNull null
+            Decision(
+                at = f[0].toLongOrNull() ?: return@mapNotNull null,
+                average = f[1],
+                source = f[2],
+                period = f[3],
+                baseline = f[4],
+                newGrades = f[5].toIntOrNull() ?: 0,
+                outcome = f[6],
+            )
+        }
+    }
+
+    /**
+     * Efface la référence ET le journal : « supprimer mes données » les emporte.
+     * Le journal cite des moyennes et des heures de synchro, il ne doit pas
+     * survivre au compte.
+     */
+    suspend fun forget(accountId: String) {
+        withContext(Dispatchers.IO) {
+            prefs().edit().remove(key(accountId)).remove(decisionsKey(accountId)).commit()
+        }
+    }
+
+    suspend fun clearDecisions(accountId: String) {
+        withContext(Dispatchers.IO) {
+            prefs().edit().remove(decisionsKey(accountId)).commit()
+        }
     }
 
     /**
      * Écriture durable, hors du fil principal.
      *
      * `apply()` rendait la main avant l'écriture disque : un worker tué juste
-     * après sa synchro repartait de l'ancienne valeur, donc de la même alerte,
-     * chaque heure. `commit()` garantit l'écriture, mais bloque l'appelant :
-     * il part donc sur le dispatcher IO, l'accueil ne saccade pas quand la
-     * synchro lancée depuis l'écran aboutit.
+     * après sa synchro repartait de l'ancienne valeur. `commit()` garantit
+     * l'écriture, mais bloque l'appelant : il part donc sur le dispatcher IO,
+     * l'accueil ne saccade pas quand la synchro lancée depuis l'écran aboutit.
      */
     @Suppress("ApplySharedPref")
-    private suspend fun remember(accountId: String, value: Double, period: String, grades: String) {
+    private suspend fun remember(accountId: String, value: Double, period: String) {
         withContext(Dispatchers.IO) {
-            prefs().edit().putString(key(accountId), "$value|$period|$grades").commit()
+            prefs().edit().putString(key(accountId), "$value|$period").commit()
         }
     }
+
+    @Suppress("ApplySharedPref")
+    private suspend fun record(accountId: String, decision: Decision) {
+        withContext(Dispatchers.IO) {
+            val editor = prefs()
+            val previous = editor.getString(decisionsKey(accountId), null)
+            val line = listOf(
+                decision.at.toString(),
+                decision.average,
+                decision.source,
+                decision.period,
+                decision.baseline,
+                decision.newGrades.toString(),
+                decision.outcome,
+            ).joinToString(SEP.toString()) { it.replace(SEP, ' ').replace('\n', ' ') }
+            val entries = (listOf(line) + previous.orEmpty().lines())
+                .filter { it.isNotBlank() }
+                .take(MAX_DECISIONS)
+            editor.edit().putString(decisionsKey(accountId), entries.joinToString("\n")).commit()
+        }
+    }
+
+    private fun decision(
+        average: com.pronote.clay.domain.GeneralAverage?,
+        baseline: Baseline?,
+        newGrades: Int,
+        reason: String?,
+    ) = Decision(
+        at = System.currentTimeMillis(),
+        average = average?.let { "${AverageCalculator.formatAverage(it.value)}/20" } ?: "—",
+        source = when {
+            average == null -> "—"
+            average.source == AverageSource.OFFICIAL -> "officielle"
+            else -> "calculée"
+        },
+        period = average?.period?.takeIf { it.isNotBlank() } ?: "—",
+        baseline = baseline?.let {
+            "${AverageCalculator.formatAverage(it.value)}/20 (${it.period.ifBlank { "trimestre inconnu" }})"
+        } ?: "aucune",
+        newGrades = newGrades,
+        outcome = reason ?: ANNOUNCED,
+    )
 
     private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun key(accountId: String) = "lastAverage.$accountId"
 
+    private fun decisionsKey(accountId: String) = "decisions.$accountId"
+
     companion object {
         private const val PREFS = "pronote_average_alerts"
 
+        /** Séparateur de champs : un caractère que ni un libellé ni un nom ne contient. */
+        private const val SEP = '\u001f'
+
+        /** Assez pour couvrir deux jours de worker horaire. */
+        const val MAX_DECISIONS = 40
+
+        /** Ce que porte une décision qui a réellement posté une notification. */
+        const val ANNOUNCED = "notifiée"
+
         /** Écart minimal entre deux moyennes pour valoir une alerte. */
         const val MIN_DELTA = 0.05
-
-        /**
-         * Empreinte des notes : identifiant, valeur, barème et coefficient. Un
-         * ajout, une correction ou une suppression la change ; rien d'autre.
-         *
-         * Triée par identifiant : le serveur ne renvoie pas toujours les notes
-         * dans le même ordre, et deux listes identiques dans un ordre différent
-         * produisaient deux empreintes — donc une alerte à chaque synchro.
-         */
-        fun fingerprint(snapshot: SchoolSnapshot): String {
-            val joined = snapshot.grades.sortedBy { it.id }.joinToString(";") {
-                "${it.id}|${it.value}|${it.maxValue}|${it.coefficient}|${it.countsTowardAverage}"
-            }
-            return "${snapshot.grades.size}:${joined.hashCode()}"
-        }
-
-        /**
-         * Vrai quand l'écart mérite une alerte : une référence existe, elle
-         * porte sur le même trimestre (changer de trimestre n'est pas une
-         * nouvelle) et l'écart atteint [MIN_DELTA].
-         */
-        fun worthAnnouncing(next: Double, period: String, baseline: Baseline?): Boolean {
-            if (baseline == null) return false
-            if (baseline.period != period) return false
-            return kotlin.math.abs(next - baseline.value) >= MIN_DELTA
-        }
     }
 }

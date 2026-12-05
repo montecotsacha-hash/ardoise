@@ -1,15 +1,15 @@
 {
-  "version": "2.1.5",
-  "codename": "Cabestan",
-  "versionCode": 40,
-  "bundle": "index-B0SGMD96.js",
+  "version": "2.1.6",
+  "codename": "Trémie",
+  "versionCode": 41,
+  "bundle": "index-Bv0rwt1A.js",
   "assetCount": 11,
-  "assetsSha256": "b93910cebe7f50b6c92cfa508b0f523d734563aef020147bb11532656c2c615b",
+  "assetsSha256": "293a67a18c37512bfdd1275773d139c689466aa32f554b983a1ec9af1614be0a",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.1.5",
-    "versionCode": 40,
-    "size": 13324120,
-    "sha256": "13471325a92bbf1f6488208676ddfa4f886f17cb12dd8e2dc37465a7685d2240"
+    "versionName": "2.1.6",
+    "versionCode": 41,
+    "size": 13340504,
+    "sha256": "4c91f190ab7607fb47e843799efbc4e054fea73921f21b4194e95806bdd0a5b4"
   }
 }

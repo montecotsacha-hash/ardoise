@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pronote.clay.data.backup.BackupManager
 import com.pronote.clay.data.remote.UpdateStatus
+import com.pronote.clay.notifications.AverageAlerts
 import com.pronote.clay.notifications.LocalNotifications
 import com.pronote.clay.notifications.NotificationStatus
 import com.pronote.clay.ui.components.ConfirmDeleteDialog
@@ -111,7 +112,7 @@ fun SettingsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
 
             Spacer(Modifier.height(18.dp))
 
-            ClayReveal(index = 1) { NotificationsCard() }
+            ClayReveal(index = 1) { NotificationsCard(viewModel) }
 
             Spacer(Modifier.height(18.dp))
 
@@ -260,8 +261,10 @@ private fun requestBackgroundSync(context: Context) {
  * carte nomme le blocage et offre le seul bouton qui le lève.
  */
 @Composable
-private fun NotificationsCard() {
+private fun NotificationsCard(viewModel: HomeViewModel) {
     val context = LocalContext.current
+    var showLog by remember { mutableStateOf(false) }
+    var log by remember { mutableStateOf(emptyList<AverageAlerts.Decision>()) }
     var status by remember { mutableStateOf(LocalNotifications.status(context)) }
 
     // La permission se donne dans une feuille système : on relit l'état au
@@ -335,8 +338,97 @@ private fun NotificationsCard() {
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
+            ClayDivider()
+            ClaySettingRow(
+                title = "Journal des alertes de moyenne",
+                description = "La valeur officielle, le trimestre, la référence et le nombre de " +
+                    "notes nouvelles de chaque décision : de quoi comprendre pourquoi une " +
+                    "notification est partie, ou pas.",
+            ) {
+                ClayPill(
+                    text = "Voir",
+                    onClick = {
+                        log = viewModel.averageAlertLog()
+                        showLog = true
+                    },
+                )
+            }
         }
     }
+
+    if (showLog) {
+        AverageAlertLogDialog(
+            entries = log,
+            onDismiss = { showLog = false },
+            onClear = {
+                viewModel.clearAverageAlertLog()
+                log = emptyList()
+            },
+        )
+    }
+}
+
+/**
+ * Journal des décisions d'alerte : ce que l'app avait sous les yeux à chaque
+ * synchro, et ce qu'elle en a conclu. C'est la seule réponse honnête à « mais
+ * pourquoi cette notification ? » quand on n'était pas devant le téléphone.
+ */
+@Composable
+private fun AverageAlertLogDialog(
+    entries: List<AverageAlerts.Decision>,
+    onDismiss: () -> Unit,
+    onClear: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Décisions d'alerte") },
+        text = {
+            if (entries.isEmpty()) {
+                Text(
+                    "Aucune décision enregistrée pour l'instant. Chaque synchronisation " +
+                        "en ajoute une, qu'elle notifie ou non.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    entries.forEachIndexed { index, decision ->
+                        if (index > 0) ClayDivider()
+                        Text(
+                            formatAttempt(decision.at) + if (decision.posted) " · NOTIFIÉE" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (decision.posted) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            fontWeight = if (decision.posted) FontWeight.SemiBold else null,
+                            modifier = Modifier.padding(top = if (index == 0) 0.dp else 12.dp),
+                        )
+                        Text(
+                            "${decision.average} · ${decision.period} · ${decision.source}",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            "réf. ${decision.baseline} · ${decision.newGrades} note(s) nouvelle(s)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            decision.outcome,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
+        dismissButton = {
+            if (entries.isNotEmpty()) {
+                TextButton(onClick = onClear) { Text("Effacer") }
+            }
+        },
+    )
 }
 
 private fun NotificationStatus.title(): String = when {

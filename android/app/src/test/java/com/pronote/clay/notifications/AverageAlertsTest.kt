@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -201,14 +202,82 @@ class AverageAlertsTest {
     }
 
     @Test
-    fun `l'empreinte des notes ne dépend pas de leur ordre`() {
-        val a = grade("g1", 12.0)
-        val b = grade("g2", 15.0)
+    fun `le journal dit pourquoi une alerte est partie ou non`() {
+        val account = "compte-journal"
+        val alerts = alerts()
+        val added = grade("g2", 16.0)
 
-        assertEquals(
-            AverageAlerts.fingerprint(snapshot(13.50, grades = listOf(a, b))),
-            AverageAlerts.fingerprint(snapshot(13.50, grades = listOf(b, a))),
-        )
+        alerts.take(account, snapshot(12.00))
+        alerts.take(account, snapshot(12.20), listOf(added))
+        alerts.take(account, snapshot(12.20))
+        alerts.take(account, snapshot(12.10, source = AverageSource.CALCULATED), listOf(added))
+
+        val log = alerts.decisions(account)
+        assertEquals(4, log.size)
+
+        // Le journal se lit du plus récent au plus ancien.
+        assertEquals("moyenne calculée, pas officielle", log[0].outcome)
+        assertEquals("aucune note nouvelle", log[1].outcome)
+        assertEquals("notifiée", log[2].outcome)
+        assertTrue(log[2].posted)
+        assertEquals(1, log[2].newGrades)
+        assertEquals("12,20/20", log[2].average)
+        assertEquals("officielle", log[2].source)
+        assertEquals("T2", log[2].period)
+        // La première synchro n'a aucune note nouvelle : c'est la raison qui
+        // s'affiche, même si la référence manque aussi.
+        assertEquals("aucune note nouvelle", log[3].outcome)
+        assertEquals("aucune", log[3].baseline)
+        assertEquals("12,00/20", log[3].average)
+    }
+
+    @Test
+    fun `le journal cite la référence et l'écart trop faible`() {
+        val account = "compte-journal-seuil"
+        val alerts = alerts()
+        val added = grade("g2", 12.04)
+
+        alerts.take(account, snapshot(12.00))
+        alerts.take(account, snapshot(12.02, grades = listOf(grade(), added)), listOf(added))
+
+        val log = alerts.decisions(account)
+        assertEquals("écart sous 0,05", log[0].outcome)
+        assertEquals("12,00/20 (T2)", log[0].baseline)
+        assertEquals(1, log[0].newGrades)
+    }
+
+    @Test
+    fun `supprimer mes données efface la référence et le journal`() = runBlocking {
+        val account = "compte-suppression"
+        val alerts = alerts()
+
+        alerts.take(account, snapshot(12.00))
+        assertNotNull(alerts.baseline(account))
+        assertTrue(alerts.decisions(account).isNotEmpty())
+
+        alerts.forget(account)
+
+        assertNull(alerts.baseline(account))
+        assertTrue(alerts.decisions(account).isEmpty())
+    }
+
+    @Test
+    fun `le journal garde les dernières décisions`() {
+        val account = "compte-cap"
+        repeat(AverageAlerts.MAX_DECISIONS + 5) { alerts().take(account, snapshot(12.00)) }
+
+        assertEquals(AverageAlerts.MAX_DECISIONS, alerts().decisions(account).size)
+    }
+
+    @Test
+    fun `le journal s'efface`() = runBlocking {
+        val account = "compte-effacement"
+        val alerts = alerts()
+
+        alerts.take(account, snapshot(12.00))
+        assertTrue(alerts.decisions(account).isNotEmpty())
+        alerts.clearDecisions(account)
+        assertTrue(alerts.decisions(account).isEmpty())
     }
 
     @Test

@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.1.6` — « Trémie » — 5 décembre 2026 : un journal des décisions d'alerte de moyenne, lisible dans Réglages → Alertes. Chaque synchro y laisse une ligne : valeur vue, source, trimestre, référence, nombre de notes nouvelles et conclusion (« notifiée », « aucune note nouvelle », « écart sous 0,05 »…). Si une notification revient sans raison, la réponse est là. « Supprimer mes données » efface désormais ce journal et la référence, qui vivaient dans des préférences distinctes et survivaient au compte. Enfin, la garde par empreinte des notes disparaît : la détection des notes nouvelles dit la même chose, en comparant des ensembles d'identifiants plutôt qu'une chaîne dépendante de l'ordre.
 - `2.1.5` — « Cabestan » — 5 décembre 2026 : l'alerte de moyenne ne peut plus sonner sans note nouvelle. Une moyenne officielle qui bouge seule — recalcul du serveur, ou deux valeurs qui alternent — ne suffit plus : il faut qu'une note soit réellement arrivée dans cette synchro. La détection des nouvelles notes compare des ensembles d'identifiants, donc l'ordre de renvoi du serveur ne peut ni la déclencher ni la fausser, et deux tests le vérifient. Une correction de note seule reste silencieuse ; la moyenne se lit sur l'accueil.
 - `2.1.4` — « Ourlet » — 5 décembre 2026 : l'alerte de moyenne ne dépend plus de l'ordre dans lequel le serveur renvoie les notes. L'empreinte des notes est triée par identifiant avant calcul ; sans ce tri, un bulletin identique présenté dans un autre ordre passait pour une arrivée de notes et faisait sonner l'alerte. L'écriture de la référence se fait désormais hors du fil principal, sur le dispatcher IO : une synchro lancée depuis l'accueil ne bloque plus l'affichage pendant l'enregistrement.
 - `2.1.3` — « Marque » — 5 décembre 2026 : plus de notification de moyenne toutes les heures alors qu'elle n'a pas bougé. La référence de comparaison était écrite en asynchrone — un worker tué juste après sa synchro repartait de l'ancienne valeur — et rien n'exigeait qu'une note soit arrivée : deux valeurs officielles qui alternent suffisaient à sonner. L'alerte n'exige plus seulement que la moyenne officielle diffère de la dernière annoncée, mais aussi que les notes aient changé depuis la synchro précédente ; la référence est écrite de façon synchrone. Une moyenne stable dans les données ne peut donc plus sonner, quel que soit le nombre de passages du worker.
@@ -47,4 +48,4 @@ la navigation et au papier — rien de plus.
 - `Carré`
 - `Filigrane`
 - `Gabarit`
-- `Trémie`
+- `Étrave`

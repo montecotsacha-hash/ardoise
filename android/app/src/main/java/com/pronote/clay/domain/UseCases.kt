@@ -100,8 +100,20 @@ class RefreshSessionUseCase(private val repository: PronoteRepository) {
         repository.refreshSession(accountId, force)
 }
 
-class DeleteLocalDataUseCase(private val repository: PronoteRepository) {
-    suspend fun execute(accountId: String) = repository.deleteLocalData(accountId)
+/**
+ * « Supprimer mes données » : instantané, session, secrets — et le journal des
+ * décisions d'alerte, qui cite des moyennes, des trimestres et des heures.
+ * Il vit dans ses propres préférences, donc ce cas d'usage doit l'effacer
+ * explicitement : sans ça, le journal survivait à la suppression du compte.
+ */
+class DeleteLocalDataUseCase(
+    private val repository: PronoteRepository,
+    private val averageAlerts: com.pronote.clay.notifications.AverageAlerts? = null,
+) {
+    suspend fun execute(accountId: String) {
+        averageAlerts?.forget(accountId)
+        repository.deleteLocalData(accountId)
+    }
 }
 
 class GetStudentUseCase {

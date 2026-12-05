@@ -140,7 +140,7 @@ class AppContainer(context: Context) {
     val getCachedData = GetCachedDataUseCase(repository)
     val syncPronote = SyncPronoteUseCase(repository)
     val refreshSession = RefreshSessionUseCase(repository)
-    val deleteLocalData = DeleteLocalDataUseCase(repository)
+    val deleteLocalData = DeleteLocalDataUseCase(repository, averageAlerts)
     val getStudent = GetStudentUseCase()
     val getSubjects = GetSubjectsUseCase()
     val getGrades = GetGradesUseCase()
