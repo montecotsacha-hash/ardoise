@@ -328,6 +328,25 @@ class SyncManagerTest {
     }
 
     @Test
+    fun `l'ordre de renvoi des notes ne crée pas de fausse nouvelle note`() {
+        val before = snapshot(grade("a"), grade("b"), grade("c"))
+        val reordered = snapshot(grade("c"), grade("a"), grade("b"))
+
+        assertEquals(emptyList<Grade>(), SyncManager.detectNewGrades(before, reordered))
+    }
+
+    @Test
+    fun `une note nouvelle est détectée quel que soit l'ordre de renvoi`() {
+        val before = snapshot(grade("a"), grade("b"))
+        val after = snapshot(grade("d"), grade("b"), grade("a"), grade("c"))
+
+        assertEquals(
+            listOf("c", "d"),
+            SyncManager.detectNewGrades(before, after).map { it.id }.sorted(),
+        )
+    }
+
+    @Test
     fun `does not report new grades on a first sync`() {
         assertEquals(emptyList<Grade>(), SyncManager.detectNewGrades(null, snapshot(grade("a"))))
     }

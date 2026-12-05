@@ -1,15 +1,15 @@
 {
-  "version": "2.1.4",
-  "codename": "Ourlet",
-  "versionCode": 39,
-  "bundle": "index-D6UDQ3aS.js",
+  "version": "2.1.5",
+  "codename": "Cabestan",
+  "versionCode": 40,
+  "bundle": "index-B0SGMD96.js",
   "assetCount": 11,
-  "assetsSha256": "16f9f650297b0d7e282ec12899cd6dd260bc1e5ab2001fe19f137f691fad09d3",
+  "assetsSha256": "b93910cebe7f50b6c92cfa508b0f523d734563aef020147bb11532656c2c615b",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.1.4",
-    "versionCode": 39,
+    "versionName": "2.1.5",
+    "versionCode": 40,
     "size": 13324120,
-    "sha256": "ede472a38a7350ba5dd6e95dc713b081f56aa4135803eae8f324b0fe5ea97747"
+    "sha256": "0200d4253fb81ebd031a486cb2cefccb7cb95fb1463c288bd72228d714f2630f"
   }
 }

@@ -54,6 +54,7 @@ class SyncWorker(
             val averageAlert = container.averageAlerts.takeAlert(
                 accountId,
                 snapshot,
+                result.newGrades,
             )
             if (snapshot != null && preferences.notifyNewGrades && result.newGrades.isNotEmpty()) {
                 val grade = result.newGrades.first()

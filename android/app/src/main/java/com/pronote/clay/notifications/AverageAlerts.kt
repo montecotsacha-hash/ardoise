@@ -2,6 +2,7 @@ package com.pronote.clay.notifications
 
 import android.content.Context
 import com.pronote.clay.domain.AverageSource
+import com.pronote.clay.domain.Grade
 import com.pronote.clay.domain.SchoolSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,10 +21,13 @@ import kotlinx.coroutines.withContext
  *
  * La règle est maintenant vérifiable sans connaître la cause exacte : on
  * n'annonce qu'une valeur OFFICIELLE, du même trimestre, à au moins 0,05 de la
- * dernière valeur officielle annoncée, **et seulement si les notes ont changé
- * depuis la dernière synchro**. Une moyenne qui ne bouge pas dans les données
- * ne peut plus sonner, quel que soit le nombre de synchros. La référence est
- * écrite de façon synchrone : le worker peut mourir juste après, elle survit.
+ * dernière valeur officielle annoncée, **et seulement si une note nouvelle a
+ * été détectée dans cette synchro** (`newGrades`). Cette détection compare des
+ * ensembles d'identifiants : l'ordre dans lequel le serveur renvoie les notes
+ * ne peut ni la déclencher ni la fausser. Une moyenne stable dans les données
+ * ne peut donc plus sonner, quel que soit le nombre de synchros. La référence
+ * est écrite avec `commit()`, hors du fil principal : le worker peut mourir
+ * juste après, elle survit.
  */
 class AverageAlerts(private val context: Context) {
 
@@ -40,16 +44,22 @@ class AverageAlerts(private val context: Context) {
      * ne part : sinon la comparaison suivante se ferait contre une valeur
      * vieille de plusieurs heures.
      */
-    suspend fun takeAlert(accountId: String, snapshot: SchoolSnapshot?): String? {
+    suspend fun takeAlert(
+        accountId: String,
+        snapshot: SchoolSnapshot?,
+        newGrades: List<Grade>,
+    ): String? {
         val average = snapshot?.generalAverage ?: return null
         val official = average.source == AverageSource.OFFICIAL && !average.value.isNaN()
         val baseline = baseline(accountId)
         val grades = fingerprint(snapshot)
 
         // Sans note nouvelle, « la moyenne a changé » est faux : c'est le
-        // calcul qui a bougé, pas le bulletin.
+        // calcul qui a bougé, pas le bulletin. C'était le dernier chemin qui
+        // laissait sonner deux valeurs officielles alternantes à chaque synchro.
         val gradesMoved = baseline?.grades?.let { it != grades } ?: true
         val worth = official &&
+            newGrades.isNotEmpty() &&
             gradesMoved &&
             worthAnnouncing(average.value, average.period, baseline)
 
