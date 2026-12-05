@@ -65,6 +65,31 @@ class AverageCalculatorTest {
     }
 
     @Test
+    fun `simule une note sur la moyenne pondérée`() {
+        // 12,00 de moyenne sur 10 de coefficients, une note de 18 coefficient 2 :
+        // (12 × 10 + 18 × 2) / 12 = 13,00.
+        assertEquals(
+            13.00,
+            AverageCalculator.simulatedAverage(12.0, 10.0, 18.0, coefficient = 2.0)!!,
+            0.001,
+        )
+        // À coefficient égal au total, la note compte pour moitié.
+        assertEquals(
+            15.00,
+            AverageCalculator.simulatedAverage(12.0, 2.0, 18.0, coefficient = 2.0)!!,
+            0.001,
+        )
+    }
+
+    @Test
+    fun `refuse une simulation impossible`() {
+        assertNull(AverageCalculator.simulatedAverage(12.0, 0.0, 18.0))
+        assertNull(AverageCalculator.simulatedAverage(12.0, 10.0, 18.0, coefficient = 0.0))
+        assertNull(AverageCalculator.simulatedAverage(12.0, 10.0, 25.0))
+        assertNull(AverageCalculator.simulatedAverage(12.0, 10.0, -1.0))
+    }
+
+    @Test
     fun `keeps the official average when Pronote provides one`() {
         val result = AverageCalculator.calculateGeneralAverage(
             official = 15.77,

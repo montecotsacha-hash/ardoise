@@ -1,0 +1,23 @@
+name: Contrôle du jeton d'upload
+
+# Rejoue seul l'étape 17 de la release : le secret SITE_UPLOAD_TOKEN est-il
+# celui du site ? Rien n'est construit ni publié. Sans ce contrôle isolé, un
+# jeton faux ne se voyait qu'après un build complet, et la seule sortie était
+# « la release échoue ».
+on:
+  workflow_dispatch:
+
+jobs:
+  jeton:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier le jeton d'upload
+        env:
+          SITE_UPLOAD_TOKEN: ${{ secrets.SITE_UPLOAD_TOKEN }}
+        run: |
+          if [ -z "$SITE_UPLOAD_TOKEN" ]; then
+            echo "::error::SITE_UPLOAD_TOKEN absent des secrets du dépôt : ajoutez la valeur de .site-upload-token."
+            exit 1
+          fi
+          bash scripts/check-site-token.sh

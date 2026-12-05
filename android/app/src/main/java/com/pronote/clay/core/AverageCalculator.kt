@@ -118,6 +118,27 @@ object AverageCalculator {
     }
 
     /**
+     * « Et si j'avais …/20 coefficient … ? »
+     *
+     * Moyenne estimée en ajoutant une note hypothétique au bulletin actuel,
+     * pondérée par les coefficients comme `generalAverageFromGrades`. Rien
+     * n'est enregistré : c'est une estimation locale, et elle vaut `null`
+     * quand il n'y a rien à pondérer ou que la note est impossible.
+     */
+    fun simulatedAverage(
+        current: Double,
+        totalWeight: Double,
+        value: Double,
+        maxValue: Double = 20.0,
+        coefficient: Double = 1.0,
+    ): Double? {
+        if (current.isNaN() || totalWeight <= 0.0 || maxValue <= 0.0) return null
+        if (coefficient <= 0.0 || value < 0.0 || value > maxValue) return null
+        val weighted = current * totalWeight + (value / maxValue) * 20.0 * coefficient
+        return round2(weighted / (totalWeight + coefficient))
+    }
+
+    /**
      * Evolution of a subject: latest grade versus the running average before it.
      * Positive means improving.
      */

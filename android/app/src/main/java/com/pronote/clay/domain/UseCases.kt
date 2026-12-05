@@ -143,6 +143,8 @@ data class AverageSummary(
     val display: String,
     val delta: Double?,
     val deltaDisplay: String?,
+    /** Somme des coefficients des notes comptées : sert au simulateur. */
+    val totalWeight: Double = 0.0,
 )
 
 class CalculateGeneralAverageUseCase {
@@ -159,6 +161,8 @@ class CalculateGeneralAverageUseCase {
             display = AverageCalculator.formatAverage(average.value),
             delta = delta,
             deltaDisplay = delta?.let { AverageCalculator.formatDelta(it) },
+            totalWeight = AverageCalculator.significantGrades(snapshot?.grades.orEmpty())
+                .sumOf { maxOf(it.coefficient, 0.0001) },
         )
     }
 }

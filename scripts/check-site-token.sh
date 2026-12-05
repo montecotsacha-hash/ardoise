@@ -32,7 +32,7 @@ case "$code" in
     echo "[jeton] OK : $site accepte ce jeton, le dépôt peut suivre"
     ;;
   403)
-    echo "::error::jeton refusé par $site/api/token-check : SITE_UPLOAD_TOKEN n'est pas le jeton du site. Recopiez la valeur de .site-upload-token, sans guillemets ni retour à la ligne." >&2
+    echo "::error::jeton refusé par $site/api/token-check : SITE_UPLOAD_TOKEN n'est pas le jeton du site. Recopiez la valeur de .site-upload-token, sans guillemets ni retour à la ligne (le jeton présenté fait ${#token} caractères, celui du site en fait 64)." >&2
     rm -f "$body"
     exit 1
     ;;
