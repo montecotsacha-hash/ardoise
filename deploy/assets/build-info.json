@@ -1,15 +1,15 @@
 {
-  "version": "2.1.0",
-  "codename": "Filigrane",
-  "versionCode": 35,
-  "bundle": "index-_X_yNAUs.js",
+  "version": "2.1.1",
+  "codename": "Gabarit",
+  "versionCode": 36,
+  "bundle": "index-CcNNxjGb.js",
   "assetCount": 11,
-  "assetsSha256": "ed9738811352dab96ccac49bdbc7498294fed8d7db0ccb5bb4fec6277c2d1ffd",
+  "assetsSha256": "ecc53fb6f631771006d0d916e63e59f8af33b0e563efb9167603a86b9b76119a",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.1.0",
-    "versionCode": 35,
-    "size": 13324116,
-    "sha256": "6bfcb7d10be38aa587dfd81bf672a4124ebb964fe7efa5454e21e46fff33a918"
+    "versionName": "2.1.1",
+    "versionCode": 36,
+    "size": 13324120,
+    "sha256": "864153834dfae0e27c9759266f62ab5e776f34acfcda7ca749663a61914699b3"
   }
 }

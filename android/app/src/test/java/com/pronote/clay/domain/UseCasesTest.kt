@@ -64,7 +64,7 @@ class UseCasesTest {
         )
 
         val mathsRow = rows.first { it.subject.id == "maths" }
-        assertEquals("16,4", mathsRow.display)
+        assertEquals("16,40", mathsRow.display)
         assertEquals(AverageSource.OFFICIAL, mathsRow.source)
         assertEquals(1, mathsRow.gradeCount)
 
@@ -86,7 +86,7 @@ class UseCasesTest {
 
         val mathsRow = rows.first { it.subject.id == "maths" }
         assertEquals(2, mathsRow.gradeCount)
-        assertEquals("20,0", mathsRow.display)
+        assertEquals("20,00", mathsRow.display)
     }
 
     @Test
@@ -115,7 +115,7 @@ class UseCasesTest {
             ),
         )
 
-        assertEquals("15,8", summary!!.display)
+        assertEquals("15,75", summary!!.display)
         assertEquals(AverageSource.CALCULATED, summary.source)
         assertEquals("+0,5", summary.deltaDisplay)
     }

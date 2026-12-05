@@ -135,8 +135,13 @@ object AverageCalculator {
         return round2(normalizeGrade(latest) - previous)
     }
 
+    /**
+     * Moyenne générale : deux décimales, comme sur le bulletin
+     * (« 15,42 » plutôt que « 15,4 ») — l'arrondi au dixième effaçait des
+     * écarts réels entre deux moyennes très proches.
+     */
     fun formatAverage(value: Double): String =
-        String.format(java.util.Locale.FRANCE, "%.1f", value)
+        String.format(java.util.Locale.FRANCE, "%.2f", value)
 
     fun formatDelta(delta: Double): String {
         val sign = when {

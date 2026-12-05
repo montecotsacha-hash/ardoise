@@ -137,7 +137,7 @@ class AverageCalculatorTest {
 
     @Test
     fun `formats averages deltas and grades with french decimals`() {
-        assertEquals("15,8", AverageCalculator.formatAverage(15.75))
+        assertEquals("15,75", AverageCalculator.formatAverage(15.75))
         assertEquals("+0,5", AverageCalculator.formatDelta(0.5))
         assertEquals("−1,0", AverageCalculator.formatDelta(-1.0))
         assertEquals("0,0", AverageCalculator.formatDelta(0.0))

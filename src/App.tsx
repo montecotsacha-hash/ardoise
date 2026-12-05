@@ -106,7 +106,7 @@ export default function App() {
           <div className="average-card">
             <span className="average-card__period">1er trimestre</span>
             <div className="average-card__value">
-              15,4<span> /20</span>
+              15,40<span> /20</span>
             </div>
             <span className="average-card__pill">Moyenne officielle</span>
           </div>
