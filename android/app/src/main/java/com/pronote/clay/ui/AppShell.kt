@@ -61,18 +61,16 @@ import androidx.compose.ui.unit.dp
 import com.pronote.clay.data.remote.UpdateStatus
 import com.pronote.clay.ui.components.UpdateAvailableDialog
 import com.pronote.clay.ui.screens.HomeScreen
-import com.pronote.clay.ui.screens.HomeworkScreen
 import com.pronote.clay.ui.screens.SettingsScreen
 import com.pronote.clay.ui.screens.TimetableScreen
 import com.pronote.clay.ui.theme.LocalReduceMotion
 import com.pronote.clay.ui.viewmodel.HomeViewModel
-import com.pronote.clay.ui.viewmodel.HomeworkViewModel
 import com.pronote.clay.ui.viewmodel.TimetableViewModel
 
 /**
- * Les quatre sections de l'app.
+ * Les trois sections de l'app.
  *
- * Les libellés sont courts à dessein : quatre onglets doivent tenir sur une
+ * Les libellés sont courts à dessein : trois onglets doivent tenir sur une
  * barre de 360 dp sans tronquer « Emploi du temps ». L'écran, lui, garde son
  * titre complet.
  *
@@ -82,7 +80,6 @@ import com.pronote.clay.ui.viewmodel.TimetableViewModel
 enum class AppSection(val label: String, val icon: ImageVector) {
     Dashboard("Accueil", Icons.Rounded.Home),
     Timetable("Cours", Icons.Rounded.CalendarMonth),
-    Homework("Travail", Icons.AutoMirrored.Rounded.Assignment),
     Settings("Réglages", Icons.Rounded.Settings),
 }
 
@@ -141,17 +138,6 @@ fun AppShell(viewModel: HomeViewModel) {
                         }
                     TimetableScreen(
                         viewModel = timetableViewModel,
-                        onBack = { section = AppSection.Dashboard },
-                    )
-                }
-
-                AppSection.Homework -> {
-                    val homeworkViewModel: HomeworkViewModel =
-                        androidx.lifecycle.viewmodel.compose.viewModel {
-                            HomeworkViewModel(viewModel.container)
-                        }
-                    HomeworkScreen(
-                        viewModel = homeworkViewModel,
                         onBack = { section = AppSection.Dashboard },
                     )
                 }

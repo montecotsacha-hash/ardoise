@@ -24,7 +24,6 @@ import com.pronote.clay.domain.GetCachedDataUseCase
 import com.pronote.clay.domain.GetCachedWeekUseCase
 import com.pronote.clay.domain.GetGradesUseCase
 import com.pronote.clay.domain.GetHistoryUseCase
-import com.pronote.clay.domain.GetHomeworkUseCase
 import com.pronote.clay.domain.SchoolSnapshot
 import com.pronote.clay.domain.GetPeriodsUseCase
 import com.pronote.clay.domain.GetSelectedPeriodUseCase
@@ -149,7 +148,6 @@ class AppContainer(context: Context) {
     val getSubjectRows = GetSubjectRowsUseCase()
     val getTimetable = GetTimetableUseCase(repository)
     val getCachedWeek = GetCachedWeekUseCase(repository)
-    val getHomework = GetHomeworkUseCase(repository)
     val getAttendance = GetAttendanceUseCase(repository)
     val calculateGeneralAverage = CalculateGeneralAverageUseCase()
     val getPeriods = GetPeriodsUseCase(repository)

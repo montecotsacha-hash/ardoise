@@ -52,7 +52,20 @@ data class GeneralAverage(
     val period: String,
     val source: AverageSource,
     val updatedAt: Long,
-)
+    /**
+     * La valeur réellement envoyée par le serveur, même quand [value] est
+     * notre estimation.
+     *
+     * C'est elle, et jamais l'estimation, qui sert de point de comparaison à
+     * la synchro suivante : sans ça l'écran alternait entre l'officielle et
+     * l'estimation à chaque passage, puisque le serveur n'avait pas bougé.
+     */
+    val officialValue: Double? = null,
+) {
+    /** Dernière valeur officielle connue, quelle que soit celle affichée. */
+    fun officialBaseline(): Double? =
+        officialValue ?: value.takeIf { source == AverageSource.OFFICIAL }
+}
 
 data class HistoryPoint(val date: String, val value: Double)
 
@@ -134,28 +147,6 @@ data class Preferences(
     /** Réduit les animations, sans changer le reste de l'interface. */
     val reduceMotion: Boolean = false,
 )
-
-/**
- * Un devoir du cahier de textes, déjà aplati pour l'interface.
- *
- * [description] est le texte de la consigne, balises HTML retirées : Pronote
- * envoie du HTML riche que ni la liste ni le widget ne savent afficher.
- */
-data class Homework(
-    val id: String,
-    val subjectName: String,
-    val description: String,
-    /** ISO date de remise (« 2026-11-30 »), vide si Pronote n'en donne pas. */
-    val dueDate: String,
-    /** ISO date à laquelle la consigne a été donnée. */
-    val givenDate: String = "",
-    val done: Boolean = false,
-    /** Noms des pièces jointes, sans les télécharger. */
-    val attachments: List<String> = emptyList(),
-) {
-    /** Tri stable : par date de remise, puis matière. */
-    val sortKey: String get() = "${dueDate}|${subjectName}|${id}"
-}
 
 enum class AttendanceKind { ABSENCE, DELAY }
 

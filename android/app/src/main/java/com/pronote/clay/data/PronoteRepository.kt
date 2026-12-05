@@ -8,14 +8,12 @@ import com.pronote.clay.core.PronoteResult
 import com.pronote.clay.data.local.LocalDataSource
 import com.pronote.clay.data.remote.PronoteCompatibilityLayer
 import com.pronote.clay.data.remote.PronoteAttendanceDto
-import com.pronote.clay.data.remote.PronoteHomeworkDto
 import com.pronote.clay.data.remote.PronoteLessonDto
 import com.pronote.clay.data.remote.PronoteRawPayload
 import com.pronote.clay.data.security.SecureCredentialsManager
 import com.pronote.clay.domain.AttendanceEntry
 import com.pronote.clay.domain.AverageSource
 import com.pronote.clay.domain.GeneralAverage
-import com.pronote.clay.domain.Homework
 import com.pronote.clay.domain.HistoryPoint
 import com.pronote.clay.domain.PronoteSession
 import com.pronote.clay.domain.SchoolSnapshot
@@ -122,23 +120,8 @@ interface PronoteRepository {
      */
     suspend fun getTimetable(accountId: String, weekStartIso: String): PronoteResult<List<com.pronote.clay.domain.TimetableLesson>>
 
-    /**
-     * Cahier de textes entre deux dates ISO incluses.
-     *
-     * Réseau d'abord, puis cache disque : un devoir déjà vu reste consultable
-     * dans le bus, et le widget n'a jamais besoin d'une requête.
-     */
-    suspend fun getHomework(
-        accountId: String,
-        fromIso: String,
-        toIso: String,
-    ): PronoteResult<List<Homework>>
-
     /** Absences et retards de l'année, avec le même repli hors-ligne. */
     suspend fun getAttendance(accountId: String): PronoteResult<List<AttendanceEntry>>
-
-    /** Devoirs mémorisés, sans réseau. */
-    fun cachedHomework(accountId: String): List<Homework>
 
     /** Absences et retards mémorisés, sans réseau. */
     fun cachedAttendance(accountId: String): List<AttendanceEntry>
@@ -354,48 +337,11 @@ class PronoteRepositoryImpl(
         return PronoteResult.Success(lessons)
     }
 
-    override fun cachedHomework(accountId: String): List<Homework> =
-        local.loadHomework(accountId)
-
     override fun cachedAttendance(accountId: String): List<AttendanceEntry> =
         local.loadAttendance(accountId)
 
     override fun cachedWeek(accountId: String): List<com.pronote.clay.domain.TimetableLesson> =
         local.loadWeek(accountId)?.lessons.orEmpty()
-
-    override suspend fun getHomework(
-        accountId: String,
-        fromIso: String,
-        toIso: String,
-    ): PronoteResult<List<Homework>> {
-        var stored = sessions.load(accountId)
-            ?: return PronoteResult.Failure(PronoteError.SessionExpired)
-
-        var result = fetchHomework(stored, fromIso, toIso)
-        if (result is PronoteResult.Failure && sessions.refreshSession(accountId) != null) {
-            stored = sessions.load(accountId) ?: return result
-            result = fetchHomework(stored, fromIso, toIso)
-        }
-
-        if (result is PronoteResult.Failure) {
-            val cached = local.loadHomework(accountId)
-                .filter { it.dueDate.isEmpty() || it.dueDate in fromIso..toIso }
-            return if (cached.isEmpty()) result else PronoteResult.Success(cached)
-        }
-
-        val homework = (result as PronoteResult.Success).value
-            .map { Mappers.mapHomework(it) }
-            // Le parser a déjà écarté les entrées vides : ce filtre ne doit pas
-            // retirer un devoir qui n'a qu'une matière et une date, sinon une
-            // consigne mal emballée vide de nouveau tout l'écran.
-            .filter {
-                it.description.isNotBlank() || it.attachments.isNotEmpty() ||
-                    (it.subjectName.isNotBlank() && it.subjectName != "Devoir")
-            }
-            .sortedBy { it.sortKey }
-        local.saveHomework(accountId, homework)
-        return PronoteResult.Success(homework)
-    }
 
     override suspend fun getAttendance(accountId: String): PronoteResult<List<AttendanceEntry>> {
         var stored = sessions.load(accountId)
@@ -418,20 +364,6 @@ class PronoteRepositoryImpl(
         local.saveAttendance(accountId, entries)
         return PronoteResult.Success(entries)
     }
-
-    private suspend fun fetchHomework(
-        stored: SecureCredentialsManager.StoredCredentials,
-        fromIso: String,
-        toIso: String,
-    ): PronoteResult<List<PronoteHomeworkDto>> =
-        connector.fetchHomework(
-            token = stored.token.orEmpty(),
-            schoolUrl = stored.schoolUrl,
-            username = stored.username,
-            deviceUuid = stored.deviceUuid.orEmpty(),
-            fromIso = fromIso,
-            toIso = toIso,
-        )
 
     private suspend fun fetchAttendance(
         stored: SecureCredentialsManager.StoredCredentials,
@@ -511,9 +443,13 @@ class PronoteRepositoryImpl(
             subjects = subjects,
             grades = grades,
             subjectAverages = remoteAverages,
-            previousOfficial = previous?.generalAverage?.value,
+            // La comparaison se fait avec la dernière valeur OFFICIELLE, jamais
+            // avec une estimation : c'était la cause de l'aller-retour de la
+            // moyenne affichée à chaque synchro.
+            previousOfficial = previous?.generalAverage?.officialBaseline(),
             gradesChanged = previous != null &&
                 gradeFingerprint(previous.grades) != gradeFingerprint(grades),
+            previousCalculated = previous?.generalAverage?.source == AverageSource.CALCULATED,
         )
 
         val generalAverage = computed?.let { (value, isCalculated) ->
@@ -522,6 +458,7 @@ class PronoteRepositoryImpl(
                 period = payload.period,
                 source = if (isCalculated) AverageSource.CALCULATED else AverageSource.OFFICIAL,
                 updatedAt = System.currentTimeMillis(),
+                officialValue = payload.generalAverage,
             )
         }
 

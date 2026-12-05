@@ -177,6 +177,10 @@ jobs:
           git commit -m "Aligne le site sur l'APK de la release $TAG"
           git push origin HEAD:main
 
+      - name: Vérifier le jeton d'upload
+        if: env.SITE_UPLOAD_TOKEN != ''
+        run: bash scripts/check-site-token.sh
+
       - name: Déposer l'APK et son empreinte sur le site
         if: env.SITE_UPLOAD_TOKEN != ''
         run: bash scripts/upload-apk.sh

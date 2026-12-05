@@ -6,7 +6,6 @@ import com.pronote.clay.data.remote.PronoteAttendanceDto
 import com.pronote.clay.data.remote.PronoteAuthResult
 import com.pronote.clay.data.remote.PronoteCompatibilityLayer
 import com.pronote.clay.data.remote.PronoteDataSource
-import com.pronote.clay.data.remote.PronoteHomeworkDto
 import com.pronote.clay.data.remote.PronoteLessonDto
 import com.pronote.clay.data.remote.PronoteRawPayload
 import com.pronote.clay.data.remote.PronoteStudentDto
@@ -87,16 +86,6 @@ class SessionManagerTest {
             deviceUuid: String,
             weekStartIso: String,
         ): PronoteResult<List<PronoteLessonDto>> =
-            PronoteResult.Failure(PronoteError.UnknownError)
-
-        override suspend fun fetchHomework(
-            token: String,
-            schoolUrl: String,
-            username: String,
-            deviceUuid: String,
-            fromIso: String,
-            toIso: String,
-        ): PronoteResult<List<PronoteHomeworkDto>> =
             PronoteResult.Failure(PronoteError.UnknownError)
 
         override suspend fun fetchAttendance(

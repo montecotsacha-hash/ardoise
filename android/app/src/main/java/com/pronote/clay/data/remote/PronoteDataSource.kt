@@ -88,25 +88,6 @@ data class PronoteLessonDto(
 )
 
 /**
- * Un devoir du cahier de textes (`PageCahierDeTexte`, onglet 88).
- *
- * Dates ISO, consigne en texte simple : le HTML Pronote est aplati côté
- * connecteur pour que le cache disque et l'interface n'aient rien à en savoir.
- */
-data class PronoteHomeworkDto(
-    val id: String? = null,
-    val matiere: String? = null,
-    val nomMatiere: String? = null,
-    /** ISO date de remise. */
-    val pourLe: String? = null,
-    /** ISO date de la consigne. */
-    val donneLe: String? = null,
-    val description: String? = null,
-    val fait: Boolean = false,
-    val piecesJointes: List<String> = emptyList(),
-)
-
-/**
  * Une absence (`kind = "absence"`, code Pronote `G` 13) ou un retard
  * (`kind = "delay"`, code `G` 14), telle que `PagePresence` la renvoie.
  */
@@ -189,19 +170,6 @@ interface PronoteDataSource {
         weekStartIso: String,
     ): PronoteResult<List<PronoteLessonDto>>
 
-    /**
-     * Cahier de textes entre deux dates ISO incluses, une requête par plage.
-     * Le connecteur choisit les semaines Pronote correspondantes.
-     */
-    suspend fun fetchHomework(
-        token: String,
-        schoolUrl: String,
-        username: String,
-        deviceUuid: String,
-        fromIso: String,
-        toIso: String,
-    ): PronoteResult<List<PronoteHomeworkDto>>
-
     /** Absences et retards de l'année scolaire en cours. */
     suspend fun fetchAttendance(
         token: String,
@@ -261,17 +229,6 @@ class PronoteCompatibilityLayer(private val source: PronoteDataSource) {
         weekStartIso: String,
     ): PronoteResult<List<PronoteLessonDto>> = guard {
         source.fetchTimetable(token, schoolUrl, username, deviceUuid, weekStartIso)
-    }
-
-    suspend fun fetchHomework(
-        token: String,
-        schoolUrl: String,
-        username: String,
-        deviceUuid: String,
-        fromIso: String,
-        toIso: String,
-    ): PronoteResult<List<PronoteHomeworkDto>> = guard {
-        source.fetchHomework(token, schoolUrl, username, deviceUuid, fromIso, toIso)
     }
 
     suspend fun fetchAttendance(

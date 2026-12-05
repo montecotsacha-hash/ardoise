@@ -11,6 +11,7 @@
  *   GET  /version.json                 -> le manifeste de version de l'APK
  *   PUT  /api/apk?name=Ardoise.apk     -> dépose un nouvel APK (jeton requis)
  *   PUT  /api/build-info              -> dépose l'empreinte du build servi (jeton requis)
+ *   GET  /api/token-check              -> le jeton présenté est-il le bon ? (aucun dépôt)
  *   GET  /build-info.json             -> cette empreinte, depuis R2
  *   tout le reste                      -> assets statiques, avec repli SPA
  *
@@ -32,6 +33,15 @@ export default {
         return json(405, "méthode non autorisée", { allow: "PUT" });
       }
       return uploadApk(request, env, url);
+    }
+
+    // Contrôle du jeton, sans rien déposer : la CI l'appelle avant l'envoi
+    // pour dire tout de suite si SITE_UPLOAD_TOKEN est le bon.
+    if (path === "/api/token-check") {
+      if (request.method !== "GET" && request.method !== "POST") {
+        return json(405, "méthode non autorisée", { allow: "GET" });
+      }
+      return authorize(request, env, url) ?? json(200, "jeton valide");
     }
 
     if (path === "/api/build-info") {

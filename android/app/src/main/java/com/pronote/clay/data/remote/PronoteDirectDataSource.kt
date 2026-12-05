@@ -216,18 +216,6 @@ class PronoteDirectDataSource : PronoteDataSource {
         }
     }
 
-    override suspend fun fetchHomework(
-        token: String,
-        schoolUrl: String,
-        username: String,
-        deviceUuid: String,
-        fromIso: String,
-        toIso: String,
-    ): PronoteResult<List<PronoteHomeworkDto>> =
-        withSession(token, schoolUrl, username, deviceUuid) { session ->
-            session.readHomework(fromIso, toIso)
-        }
-
     override suspend fun fetchAttendance(
         token: String,
         schoolUrl: String,

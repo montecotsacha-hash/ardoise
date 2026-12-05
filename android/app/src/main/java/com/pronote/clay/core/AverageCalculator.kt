@@ -87,14 +87,19 @@ object AverageCalculator {
         subjectAverages: List<SubjectAverage>,
         previousOfficial: Double? = null,
         gradesChanged: Boolean = false,
+        previousCalculated: Boolean = false,
     ): Pair<Double, Boolean>? {
         // 1. Une moyenne officielle a toujours la priorité, sauf si elle est
         //    restée figée alors que les notes, elles, ont changé.
         if (official != null && !official.isNaN()) {
             val rounded = round2(official)
-            val frozen = gradesChanged &&
-                previousOfficial != null &&
-                round2(previousOfficial) == rounded
+            // L'estimation reste affichée tant que l'officielle n'a pas bougé :
+            // sinon l'écran revenait à l'ancienne valeur dès que les notes
+            // cessaient d'être « nouvelles », puis la soupçonnait de nouveau
+            // figée — un aller-retour à chaque synchro.
+            val frozen = previousOfficial != null &&
+                round2(previousOfficial) == rounded &&
+                (gradesChanged || previousCalculated)
             val recalculated = generalAverageFromSubjects(subjects, subjectAverages)
                 ?: generalAverageFromGrades(grades)
             if (frozen && recalculated != null && recalculated != rounded) {

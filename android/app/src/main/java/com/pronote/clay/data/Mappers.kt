@@ -2,7 +2,6 @@ package com.pronote.clay.data
 
 import com.pronote.clay.data.remote.PronoteAttendanceDto
 import com.pronote.clay.data.remote.PronoteGradeDto
-import com.pronote.clay.data.remote.PronoteHomeworkDto
 import com.pronote.clay.data.remote.PronoteLessonDto
 import com.pronote.clay.data.remote.PronoteStudentDto
 import com.pronote.clay.data.remote.PronoteSubjectAverageDto
@@ -11,7 +10,6 @@ import com.pronote.clay.domain.AttendanceEntry
 import com.pronote.clay.domain.AttendanceKind
 import com.pronote.clay.domain.AverageSource
 import com.pronote.clay.domain.Grade
-import com.pronote.clay.domain.Homework
 import com.pronote.clay.domain.Student
 import com.pronote.clay.domain.Subject
 import com.pronote.clay.domain.SubjectAverage
@@ -63,17 +61,6 @@ object Mappers {
         value = dto.moyenne,
         period = dto.periode ?: "T2",
         source = AverageSource.OFFICIAL,
-    )
-
-    fun mapHomework(dto: PronoteHomeworkDto): Homework = Homework(
-        id = dto.id?.takeIf { it.isNotBlank() }
-            ?: "${dto.pourLe.orEmpty()}|${dto.description.orEmpty().take(40)}",
-        subjectName = dto.nomMatiere?.trim()?.takeUnless { it.isEmpty() } ?: "Devoir",
-        description = dto.description.orEmpty().trim(),
-        dueDate = dto.pourLe.orEmpty(),
-        givenDate = dto.donneLe.orEmpty(),
-        done = dto.fait,
-        attachments = dto.piecesJointes,
     )
 
     fun mapAttendance(dto: PronoteAttendanceDto): AttendanceEntry {

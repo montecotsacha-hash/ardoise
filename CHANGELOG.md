@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.1.0` — « Filigrane » — 5 décembre 2026 : la moyenne affichée ne fait plus l'aller-retour entre la valeur officielle du bulletin et l'estimation calculée. Tant que PRONOTE n'a pas recalculé, l'estimation reste affichée (elle était remplacée par l'ancienne moyenne à la synchro suivante, puis resoupçonnée figée au passage d'après). L'onglet « Travail » disparaît, avec son cahier de textes, son cache et son lecteur : l'application garde trois sections, Accueil, Cours et Réglages. Enfin, la publication vérifie le jeton d'upload avant d'envoyer quoi que ce soit : un secret approchant est signalé en une ligne, au lieu de faire échouer la release à sa dernière étape.
 - `2.0.2` — « Carré » — 5 décembre 2026 : fin de la notification de moyenne toutes les heures. L'alerte comparait la moyenne fraîche au dernier instantané, qui contenait parfois notre estimation au lieu de la valeur officielle ; les deux se relayaient à chaque synchro et chaque bascule passait le seuil. Elle ne part plus que sur une valeur officielle, comparée à la dernière valeur officielle annoncée du même trimestre, et une même moyenne ne sonne jamais deux fois.
 - `2.0.1` — « Traquet » — 29 novembre 2026 : le trimestre choisi est retenu dès la sélection, plus au retour d'une synchro réussie. Il suffisait d'ouvrir un trimestre sans réseau — ou avec une session morte — pour que l'application rouvre l'ancien au lancement suivant, sans un mot. Le choix survit maintenant à l'échec, et un test le vérifie sur une collecte qui ne peut pas aboutir.
 - `2.0.0` — « Écoute » — 29 novembre 2026 : version finale, issue d'un audit complet du code. Trois défauts réels corrigés — les widgets et le bandeau d'échec lisaient le cache hors trimestre et affichaient donc une autre moyenne que l'écran ; « Supprimer mes données » pouvait emporter le cache d'un second compte dont l'identifiant partageait le préfixe ; les widgets ne se redessinaient pas quand le téléphone passait en mode sombre alors que l'app suit le système. La lecture d'instantané ne passe plus que par `AppContainer.currentSnapshot`, couverte par deux tests.
@@ -41,3 +42,4 @@ la navigation et au papier — rien de plus.
 - `Carré`
 - `Filigrane`
 - `Gabarit`
+- `Hachure`

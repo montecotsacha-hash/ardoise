@@ -534,7 +534,7 @@ private fun BackupCard(viewModel: HomeViewModel) {
         Column(Modifier.padding(18.dp)) {
             Section("Sauvegarde")
             Text(
-                "Tes notes, ton emploi du temps et ton travail, dans un seul fichier " +
+                "Tes notes et ton emploi du temps, dans un seul fichier " +
                     "chiffré. Tes identifiants et ta session n'y sont jamais.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -243,49 +243,6 @@ open class FakePronoteDataSource : PronoteDataSource {
         return PronoteResult.Success(lessons)
     }
 
-    override suspend fun fetchHomework(
-        token: String,
-        schoolUrl: String,
-        username: String,
-        deviceUuid: String,
-        fromIso: String,
-        toIso: String,
-    ): PronoteResult<List<PronoteHomeworkDto>> {
-        delay(320)
-        if (token.isBlank()) return PronoteResult.Failure(PronoteError.SessionExpired)
-
-        val homework = listOf(
-            PronoteHomeworkDto(
-                "h1", "maths", "Mathématiques", isoInDays(1), isoDaysAgo(0),
-                "Terminer l'exercice 4 p. 112 et revoir la démonstration du cours.",
-            ),
-            PronoteHomeworkDto(
-                "h2", "francais", "Français", isoInDays(2), isoDaysAgo(1),
-                "Lire les chapitres 3 et 4, puis préparer trois citations pour le commentaire.",
-                piecesJointes = listOf("chapitre-3.pdf"),
-            ),
-            PronoteHomeworkDto(
-                "h3", "physique", "Physique-Chimie", isoInDays(3), isoDaysAgo(1),
-                "Compte rendu du TP dosage : protocole, calculs et incertitudes.",
-                piecesJointes = listOf("grille-compte-rendu.pdf"),
-            ),
-            PronoteHomeworkDto(
-                "h4", "anglais", "Anglais", isoInDays(4), isoDaysAgo(2),
-                "Apprendre le vocabulaire de la séquence 4 — test écrit.",
-            ),
-            PronoteHomeworkDto(
-                "h5", "histoire", "Histoire-Géo", isoInDays(6), isoDaysAgo(3),
-                "Fiche de révision : la France des années 1930.",
-                fait = true,
-            ),
-            PronoteHomeworkDto(
-                "h6", "ses", "SES", isoInDays(0), isoDaysAgo(4),
-                "Chercher un article de presse sur le marché du travail.",
-            ),
-        )
-        return PronoteResult.Success(homework.filter { it.pourLe.orEmpty() >= fromIso })
-    }
-
     override suspend fun fetchAttendance(
         token: String,
         schoolUrl: String,

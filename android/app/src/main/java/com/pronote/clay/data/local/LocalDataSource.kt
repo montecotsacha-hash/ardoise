@@ -7,7 +7,6 @@ import com.pronote.clay.domain.AttendanceEntry
 import com.pronote.clay.domain.AttendanceKind
 import com.pronote.clay.domain.AverageSource
 import com.pronote.clay.domain.GeneralAverage
-import com.pronote.clay.domain.Homework
 import com.pronote.clay.domain.TimetableLesson
 import com.pronote.clay.domain.PronoteSession
 import com.pronote.clay.domain.SchoolSnapshot
@@ -137,7 +136,6 @@ class LocalDataSource(context: Context) {
             it == prefix || it.startsWith("$prefix.") ||
                 it == "periods.$accountId" ||
                 it == "period.$accountId" ||
-                it == "homework.$accountId" ||
                 it == "attendance.$accountId" ||
                 it == "week.$accountId"
         }
@@ -205,6 +203,7 @@ class LocalDataSource(context: Context) {
                 put("period", avg.period)
                 put("source", avg.source.name)
                 put("updatedAt", avg.updatedAt)
+                avg.officialValue?.let { put("official", it) }
             })
         }
         put("history", JSONArray().apply {
@@ -278,6 +277,7 @@ class LocalDataSource(context: Context) {
                         o.optString("source", "CALCULATED"),
                     ),
                     updatedAt = o.optLong("updatedAt"),
+                    officialValue = if (o.has("official")) o.optDouble("official") else null,
                 )
             } else null,
             history = (0 until historyJson.length()).map { i ->
@@ -291,52 +291,7 @@ class LocalDataSource(context: Context) {
         )
     }
 
-    // ---- travail, vie scolaire, semaine mémorisée -------------------------
-
-    /**
-     * Cahier de textes mémorisé.
-     *
-     * Il sert deux fois : hors-ligne, et au widget « Aujourd'hui », qui n'a pas
-     * le droit de lancer une requête réseau depuis son rendu.
-     */
-    fun saveHomework(accountId: String, items: List<Homework>) {
-        val array = JSONArray()
-        items.forEach { item ->
-            array.put(JSONObject().apply {
-                put("id", item.id)
-                put("subject", item.subjectName)
-                put("description", item.description)
-                put("due", item.dueDate)
-                put("given", item.givenDate)
-                put("done", item.done)
-                put("attachments", JSONArray(item.attachments))
-            })
-        }
-        prefs.edit().putString("homework.$accountId", array.toString()).apply()
-    }
-
-    fun loadHomework(accountId: String): List<Homework> {
-        val raw = prefs.getString("homework.$accountId", null) ?: return emptyList()
-        return runCatching {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val id = item.optString("id")
-                if (id.isBlank()) return@mapNotNull null
-                Homework(
-                    id = id,
-                    subjectName = item.optString("subject"),
-                    description = item.optString("description"),
-                    dueDate = item.optString("due"),
-                    givenDate = item.optString("given"),
-                    done = item.optBoolean("done", false),
-                    attachments = item.optJSONArray("attachments")?.let { names ->
-                        (0 until names.length()).mapNotNull { names.optString(it).takeIf(String::isNotBlank) }
-                    }.orEmpty(),
-                )
-            }
-        }.getOrDefault(emptyList())
-    }
+    // ---- vie scolaire, semaine mémorisée -----------------------------------
 
     fun saveAttendance(accountId: String, items: List<AttendanceEntry>) {
         val array = JSONArray()
@@ -441,7 +396,6 @@ class LocalDataSource(context: Context) {
         put("snapshot", prefs.getString(snapshotKey(accountId), null))
         put("periods", prefs.getString("periods.$accountId", null))
         put("period", prefs.getString("period.$accountId", null))
-        put("homework", prefs.getString("homework.$accountId", null))
         put("attendance", prefs.getString("attendance.$accountId", null))
         put("week", prefs.getString("week.$accountId", null))
     }
@@ -458,7 +412,6 @@ class LocalDataSource(context: Context) {
             "snapshot" to snapshotKey(accountId),
             "periods" to "periods.$accountId",
             "period" to "period.$accountId",
-            "homework" to "homework.$accountId",
             "attendance" to "attendance.$accountId",
             "week" to "week.$accountId",
         )
