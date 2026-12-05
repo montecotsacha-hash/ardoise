@@ -89,7 +89,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -895,8 +898,60 @@ private fun PeriodEmptyCard(
  * The hero card. The average counts up from zero (or from its previous value
  * after a sync) so the first screen never pops in statically.
  */
+/**
+ * Le grand nombre de la moyenne, réduit juste ce qu'il faut pour tenir dans la
+ * largeur laissée par « /20 » et la pastille de variation.
+ *
+ * Deux décimales, plus une police système agrandie, suffisaient à déborder de
+ * la carte sur un écran de 360 dp : le chiffre était alors dessiné par-dessus
+ * l'unité. Il est mesuré à la composition, puis mis à l'échelle — jamais
+ * coupé, jamais superposé.
+ */
 @Composable
-private fun AverageCard(
+internal fun AverageValueText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onPrimary,
+) {
+    val measurer = rememberTextMeasurer()
+    val base = 56f
+    val baseSpacing = -2f
+    val style = TextStyle(
+        fontSize = base.sp,
+        fontWeight = FontWeight.Black,
+        letterSpacing = baseSpacing.sp,
+    )
+
+    BoxWithConstraints(modifier) {
+        val availablePx = constraints.maxWidth
+        // La mesure est mémorisée : le compteur anime le texte à chaque frame,
+        // mais la largeur d'un même nombre ne change pas.
+        val scale = remember(text, availablePx, style, measurer) {
+            val measured = measurer.measure(
+                text = AnnotatedString(text),
+                style = style,
+                maxLines = 1,
+                softWrap = false,
+            ).size.width
+            if (availablePx <= 0 || measured <= 0) 1f
+            else minOf(1f, availablePx.toFloat() / measured.toFloat())
+        }
+
+        Text(
+            text = text,
+            fontSize = (base * scale).sp,
+            lineHeight = (base * scale + 2f * scale).sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (baseSpacing * scale).sp,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+internal fun AverageCard(
     average: com.pronote.clay.domain.AverageSummary,
     periodLabel: String? = null,
     /** Ouvre le menu des périodes ; nul si l'établissement n'en expose qu'une. */
@@ -932,62 +987,69 @@ private fun AverageCard(
                 },
             ),
     ) {
-        Row(
-            Modifier.padding(ClayDimens.CardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                if (periodLabel != null || onPeriodClick != null) {
-                    // Sans ce repère, on ne savait pas si le grand nombre parlait
-                    // du trimestre courant ou de celui qu'on venait d'ouvrir.
-                    // La flèche dit que le libellé ouvre la liste des périodes.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            (periodLabel ?: "Période").uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                            letterSpacing = 1.sp,
-                        )
-                        if (onPeriodClick != null) {
-                            Spacer(Modifier.width(2.dp))
-                            Icon(
-                                Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Changer de période",
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+        BoxWithConstraints(Modifier.padding(ClayDimens.CardPadding)) {
+            // La variation ne tient plus à côté du chiffre dès que l'écran est
+            // étroit ou la police agrandie : elle prenait la place du nombre,
+            // qui se réduisait à rien et les libellés s'empilaient lettre par
+            // lettre. Elle descend alors sous la moyenne.
+            val stacked = maxWidth < 260.dp || LocalDensity.current.fontScale >= 1.3f
+
+            val headline: @Composable () -> Unit = {
+                Column(Modifier.fillMaxWidth()) {
+                    if (periodLabel != null || onPeriodClick != null) {
+                        // Sans ce repère, on ne savait pas si le grand nombre
+                        // parlait du trimestre courant ou de celui qu'on venait
+                        // d'ouvrir. La flèche dit que le libellé ouvre la liste.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                (periodLabel ?: "Période").uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                letterSpacing = 1.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
+                            if (onPeriodClick != null) {
+                                Spacer(Modifier.width(2.dp))
+                                Icon(
+                                    Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = "Changer de période",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(6.dp))
                     }
-                    Spacer(Modifier.height(6.dp))
-                }
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        AverageCalculator.formatAverage(animated.value.toDouble()),
-                        fontSize = 56.sp,
-                        lineHeight = 58.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-2).sp,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        AverageValueText(
+                            text = AverageCalculator.formatAverage(animated.value.toDouble()),
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Text(
+                            " /20",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    ClayPill(
+                        text = if (average.source == com.pronote.clay.domain.AverageSource.OFFICIAL) {
+                            "Moyenne officielle"
+                        } else {
+                            "Moyenne calculée"
+                        },
+                        tint = MaterialTheme.colorScheme.onPrimary,
                     )
-                    Text(
-                        " /20",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
                 }
-                Spacer(Modifier.height(10.dp))
-                ClayPill(
-                    text = if (average.source == com.pronote.clay.domain.AverageSource.OFFICIAL) {
-                        "Moyenne officielle"
-                    } else {
-                        "Moyenne calculée"
-                    },
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                )
             }
+
             val deltaDisplay = average.deltaDisplay
-            if (deltaDisplay != null) {
+            val delta: @Composable (Alignment.Horizontal) -> Unit = { horizontal ->
                 // The variation badge slides in *after* the average has counted
                 // up, so the eye follows the number before reading the change.
                 // A MutableTransitionState is required: `AnimatedVisibility`
@@ -1000,17 +1062,39 @@ private fun AverageCard(
                         expandHorizontally(tween(360, delayMillis = 260)),
                     exit = fadeOut(tween(120)),
                 ) {
-                    Column(horizontalAlignment = Alignment.End) {
+                    Column(horizontalAlignment = horizontal) {
                         Text(
-                            deltaDisplay,
+                            deltaDisplay.orEmpty(),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onPrimary,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                         Text(
                             "depuis la dernière note",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                }
+            }
+
+            if (stacked) {
+                Column(Modifier.fillMaxWidth()) {
+                    headline()
+                    if (deltaDisplay != null) {
+                        Spacer(Modifier.height(8.dp))
+                        delta(Alignment.Start)
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { headline() }
+                    if (deltaDisplay != null) {
+                        Spacer(Modifier.width(8.dp))
+                        delta(Alignment.End)
                     }
                 }
             }

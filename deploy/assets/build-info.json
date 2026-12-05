@@ -1,15 +1,15 @@
 {
-  "version": "2.1.1",
-  "codename": "Gabarit",
-  "versionCode": 36,
-  "bundle": "index-CcNNxjGb.js",
+  "version": "2.1.2",
+  "codename": "Hachure",
+  "versionCode": 37,
+  "bundle": "index-B6ahmVoz.js",
   "assetCount": 11,
-  "assetsSha256": "ecc53fb6f631771006d0d916e63e59f8af33b0e563efb9167603a86b9b76119a",
+  "assetsSha256": "5a5249e0fe620112ea53c7947eb21a2a2f3dafde3a0e52b686b71466baa2182c",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.1.1",
-    "versionCode": 36,
+    "versionName": "2.1.2",
+    "versionCode": 37,
     "size": 13324120,
-    "sha256": "a3a9fb5cfd81582a6069b4bfa1d43d4eb85e14b0410d2c54582fcd638c51a2ca"
+    "sha256": "4e9af981542574d4dbf7a395eacff4c207c61c634216508b22dbf85461915a50"
   }
 }

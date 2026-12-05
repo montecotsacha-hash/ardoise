@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.1.2` — « Hachure » — 5 décembre 2026 : la carte de moyenne tient sur 360 dp avec la police système agrandie. À 1,5× le chiffre à deux décimales était rogné et l'unité se collait dessus ; à 2× les libellés s'empilaient lettre par lettre. Le nombre se met désormais à l'échelle de la place restante, et la variation descend sous la moyenne au lieu de la comprimer. Trois captures le vérifient, à 1×, 1,5× et 2×.
 - `2.1.1` — « Gabarit » — 5 décembre 2026 : la moyenne s'affiche avec deux décimales (« 15,42 » au lieu de « 15,4 »). L'arrondi au dixième masquait les écarts réels entre deux moyennes proches — une note qui fait bouger la moyenne de 0,04 restait invisible. Partout où la moyenne apparaît : accueil, objectif, moyennes par matière, widgets et notifications.
 - `2.1.0` — « Filigrane » — 5 décembre 2026 : la moyenne affichée ne fait plus l'aller-retour entre la valeur officielle du bulletin et l'estimation calculée. Tant que PRONOTE n'a pas recalculé, l'estimation reste affichée (elle était remplacée par l'ancienne moyenne à la synchro suivante, puis resoupçonnée figée au passage d'après). L'onglet « Travail » disparaît, avec son cahier de textes, son cache et son lecteur : l'application garde trois sections, Accueil, Cours et Réglages. Enfin, la publication vérifie le jeton d'upload avant d'envoyer quoi que ce soit : un secret approchant est signalé en une ligne, au lieu de faire échouer la release à sa dernière étape.
 - `2.0.2` — « Carré » — 5 décembre 2026 : fin de la notification de moyenne toutes les heures. L'alerte comparait la moyenne fraîche au dernier instantané, qui contenait parfois notre estimation au lieu de la valeur officielle ; les deux se relayaient à chaque synchro et chaque bascule passait le seuil. Elle ne part plus que sur une valeur officielle, comparée à la dernière valeur officielle annoncée du même trimestre, et une même moyenne ne sonne jamais deux fois.
@@ -45,3 +46,4 @@ la navigation et au papier — rien de plus.
 - `Gabarit`
 - `Hachure`
 - `Marque`
+- `Ourlet`
