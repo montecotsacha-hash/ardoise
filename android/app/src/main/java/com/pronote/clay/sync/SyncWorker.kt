@@ -56,8 +56,16 @@ class SyncWorker(
                 snapshot,
                 result.newGrades,
             )
-            if (snapshot != null && preferences.notifyNewGrades && result.newGrades.isNotEmpty()) {
-                val grade = result.newGrades.first()
+            // Une note déjà annoncée ne l'est plus jamais : la détection par
+            // instantanés peut la redécouvrir (référence périmée, identifiants
+            // renumérotés), la mémoire du contenu, non.
+            val unseenGrade = if (preferences.notifyNewGrades && snapshot != null) {
+                container.gradeAlerts.firstUnseen(accountId, result.newGrades)
+            } else {
+                null
+            }
+            if (unseenGrade != null && snapshot != null) {
+                val grade = unseenGrade
                 val subject = snapshot.subjects.find { it.id == grade.subjectId }
                 LocalNotifications.notify(
                     applicationContext,

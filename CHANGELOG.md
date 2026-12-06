@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.1.8` — « Étaque » — 6 décembre 2026 : la notification de note ne se répète plus d'heure en heure. La détection des notes nouvelles comparait deux instantanés : quand la référence manquait, était périmée (worker arrêté avant l'écriture disque) ou que le serveur renumérote ses notes, la même note repassait pour nouvelle à chaque passage du worker horaire. Une mémoire durable retient désormais le CONTENU des notes déjà annoncées — matière, date, intitulé, valeur, barème, coefficient — et l'écrit avec `commit()`, hors du fil principal : ni le cache d'instantané ni les identifiants du serveur ne peuvent plus la faire sonner deux fois. « Supprimer mes données » efface aussi cette mémoire. Huit tests la couvrent, dont dix passages horaires d'affilée et une note renumérotée.
 - `2.1.7` — « Drosse » — 5 décembre 2026 : le simulateur de note s'ouvre sous la carte de moyenne (« Et si… » : note /20, coefficient, moyenne estimée et écart). C'est une estimation locale, pondérée par les coefficients des notes comptées ; rien n'est enregistré. La version emporte aussi le journal des décisions d'alerte, la correction du jeton d'upload et le contrôle isolé `token-check.yml`.
 - `2.1.6` — « Trémie » — 5 décembre 2026 : un journal des décisions d'alerte de moyenne, lisible dans Réglages → Alertes. Chaque synchro y laisse une ligne : valeur vue, source, trimestre, référence, nombre de notes nouvelles et conclusion (« notifiée », « aucune note nouvelle », « écart sous 0,05 »…). Si une notification revient sans raison, la réponse est là. « Supprimer mes données » efface désormais ce journal et la référence, qui vivaient dans des préférences distinctes et survivaient au compte. Enfin, la garde par empreinte des notes disparaît : la détection des notes nouvelles dit la même chose, en comparant des ensembles d'identifiants plutôt qu'une chaîne dépendante de l'ordre.
 - `2.1.5` — « Cabestan » — 5 décembre 2026 : l'alerte de moyenne ne peut plus sonner sans note nouvelle. Une moyenne officielle qui bouge seule — recalcul du serveur, ou deux valeurs qui alternent — ne suffit plus : il faut qu'une note soit réellement arrivée dans cette synchro. La détection des nouvelles notes compare des ensembles d'identifiants, donc l'ordre de renvoi du serveur ne peut ni la déclencher ni la fausser, et deux tests le vérifient. Une correction de note seule reste silencieuse ; la moyenne se lit sur l'accueil.
@@ -51,7 +52,7 @@ Trois entrées y étaient déjà prises par des versions publiées (`Carré` 2.0
 réserve promettait donc des noms déjà donnés. Un test vérifie désormais que
 chaque nom de la réserve est libre et unique.
 
-- `Étaque`
 - `Bastingage`
 - `Gréement`
 - `Tillac`
+- `Sceau`

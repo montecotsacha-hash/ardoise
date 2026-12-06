@@ -611,12 +611,21 @@ class HomeViewModel(
         // Même référence que le worker : une valeur officielle, annoncée une
         // seule fois. L'ancienne comparaison « avant / après » sonnait à
         // chaque heure, parce que l'estimation et l'officielle se relayaient.
-        val averageAlert = container.activeAccountId()?.let { accountId ->
-            container.averageAlerts.takeAlert(accountId, snapshot, result.newGrades)
+        val accountId = container.activeAccountId()
+        val averageAlert = accountId?.let {
+            container.averageAlerts.takeAlert(it, snapshot, result.newGrades)
         }
 
-        if (prefs.notifyNewGrades && result.newGrades.isNotEmpty()) {
-            val grade = result.newGrades.first()
+        // Même mémoire durable que le worker : une note déjà annoncée, ici ou
+        // en arrière-plan, ne sonne plus.
+        val unseenGrade = if (prefs.notifyNewGrades) {
+            accountId?.let { container.gradeAlerts.firstUnseen(it, result.newGrades) }
+        } else {
+            null
+        }
+
+        if (unseenGrade != null) {
+            val grade = unseenGrade
             val subject = snapshot.subjects.find { it.id == grade.subjectId }
             _events.value = HomeEvent.Notify(
                 PendingNotification(

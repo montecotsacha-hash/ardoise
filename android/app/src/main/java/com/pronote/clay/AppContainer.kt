@@ -52,6 +52,9 @@ class AppContainer(context: Context) {
     /** Référence des moyennes annoncées : une valeur, jamais deux fois. */
     val averageAlerts = com.pronote.clay.notifications.AverageAlerts(appContext)
 
+    /** Notes déjà annoncées, retenues par leur contenu et non par leur id. */
+    val gradeAlerts = com.pronote.clay.notifications.GradeAlerts(appContext)
+
     /** True only for a debuggable build — never for a published APK. */
     private val isDebuggable: Boolean =
         (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -140,7 +143,7 @@ class AppContainer(context: Context) {
     val getCachedData = GetCachedDataUseCase(repository)
     val syncPronote = SyncPronoteUseCase(repository)
     val refreshSession = RefreshSessionUseCase(repository)
-    val deleteLocalData = DeleteLocalDataUseCase(repository, averageAlerts)
+    val deleteLocalData = DeleteLocalDataUseCase(repository, averageAlerts, gradeAlerts)
     val getStudent = GetStudentUseCase()
     val getSubjects = GetSubjectsUseCase()
     val getGrades = GetGradesUseCase()

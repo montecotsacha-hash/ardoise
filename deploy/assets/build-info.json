@@ -1,15 +1,15 @@
 {
-  "version": "2.1.7",
-  "codename": "Drosse",
-  "versionCode": 42,
-  "bundle": "index-axpalG9J.js",
+  "version": "2.1.8",
+  "codename": "Étaque",
+  "versionCode": 43,
+  "bundle": "index-D8a3n0gR.js",
   "assetCount": 11,
-  "assetsSha256": "005eda851f1f5f17a86ef27ccb7908ee24ecde30828a496abf8257a062bf046c",
+  "assetsSha256": "82c5a12dcdda633e683684819265d04410e563ae370470ea473d913e1079c4a4",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.1.7",
-    "versionCode": 42,
+    "versionName": "2.1.8",
+    "versionCode": 43,
     "size": 13340504,
-    "sha256": "1843c7ae7894d68559c37209adb68359ec45448a05e2c727f578cb95fc3b3799"
+    "sha256": "09c670b3c441ccbd9c43feae7726ca3429a0dd8b02542c74649e884bed33328f"
   }
 }

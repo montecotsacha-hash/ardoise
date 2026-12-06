@@ -109,9 +109,11 @@ class RefreshSessionUseCase(private val repository: PronoteRepository) {
 class DeleteLocalDataUseCase(
     private val repository: PronoteRepository,
     private val averageAlerts: com.pronote.clay.notifications.AverageAlerts? = null,
+    private val gradeAlerts: com.pronote.clay.notifications.GradeAlerts? = null,
 ) {
     suspend fun execute(accountId: String) {
         averageAlerts?.forget(accountId)
+        gradeAlerts?.forget(accountId)
         repository.deleteLocalData(accountId)
     }
 }

@@ -3,6 +3,6 @@
  * réutilisé : c'est lui qui rend un changement de version visible d'un coup
  * d'œil sur le site, dans les releases et dans CHANGELOG.md.
  */
-export const VERSION = "2.1.7";
-export const VERSION_CODENAME = "Drosse";
+export const VERSION = "2.1.8";
+export const VERSION_CODENAME = "Étaque";
 export const VERSION_LABEL = `${VERSION} « ${VERSION_CODENAME} »`;
