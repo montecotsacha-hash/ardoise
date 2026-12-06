@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.1.9` — « Bastingage » — 6 décembre 2026 : la même notification ne peut plus revenir. Le chemin d'envoi refuse désormais un texte identique déjà posté dans les sept derniers jours, quelle que soit la règle qui le reposte, et un journal des notifications (Réglages → Alertes) écrit chaque tentative avec son heure, son texte et son sort : « affichée » ou « doublon ignoré ». Une moyenne déjà annoncée ne resonne plus non plus, ce qui coupe l'aller-retour entre deux valeurs officielles qui sonnait à chaque passage du worker horaire. L'instantané est écrit durablement (`commit()`, hors du fil principal) : un worker tué juste après sa synchro ne repart plus d'un cache périmé. Enfin, chaque décision de note est journalisée — « notifiée », « déjà annoncée », « aucune note reçue », « notes désactivées » — avec les compteurs et la note concernée. Cinq tests couvrent le refus des doublons et l'oscillation de moyenne.
 - `2.1.8` — « Étaque » — 6 décembre 2026 : la notification de note ne se répète plus d'heure en heure. La détection des notes nouvelles comparait deux instantanés : quand la référence manquait, était périmée (worker arrêté avant l'écriture disque) ou que le serveur renumérote ses notes, la même note repassait pour nouvelle à chaque passage du worker horaire. Une mémoire durable retient désormais le CONTENU des notes déjà annoncées — matière, date, intitulé, valeur, barème, coefficient — et l'écrit avec `commit()`, hors du fil principal : ni le cache d'instantané ni les identifiants du serveur ne peuvent plus la faire sonner deux fois. « Supprimer mes données » efface aussi cette mémoire. Huit tests la couvrent, dont dix passages horaires d'affilée et une note renumérotée.
 - `2.1.7` — « Drosse » — 5 décembre 2026 : le simulateur de note s'ouvre sous la carte de moyenne (« Et si… » : note /20, coefficient, moyenne estimée et écart). C'est une estimation locale, pondérée par les coefficients des notes comptées ; rien n'est enregistré. La version emporte aussi le journal des décisions d'alerte, la correction du jeton d'upload et le contrôle isolé `token-check.yml`.
 - `2.1.6` — « Trémie » — 5 décembre 2026 : un journal des décisions d'alerte de moyenne, lisible dans Réglages → Alertes. Chaque synchro y laisse une ligne : valeur vue, source, trimestre, référence, nombre de notes nouvelles et conclusion (« notifiée », « aucune note nouvelle », « écart sous 0,05 »…). Si une notification revient sans raison, la réponse est là. « Supprimer mes données » efface désormais ce journal et la référence, qui vivaient dans des préférences distinctes et survivaient au compte. Enfin, la garde par empreinte des notes disparaît : la détection des notes nouvelles dit la même chose, en comparant des ensembles d'identifiants plutôt qu'une chaîne dépendante de l'ordre.
@@ -52,7 +53,6 @@ Trois entrées y étaient déjà prises par des versions publiées (`Carré` 2.0
 réserve promettait donc des noms déjà donnés. Un test vérifie désormais que
 chaque nom de la réserve est libre et unique.
 
-- `Bastingage`
 - `Gréement`
 - `Tillac`
 - `Sceau`

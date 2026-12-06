@@ -280,6 +280,27 @@ class AverageAlertsTest {
         assertTrue(alerts.decisions(account).isEmpty())
     }
 
+    /**
+     * Le cas horaire : la moyenne oscille entre deux valeurs officielles. Chaque
+     * valeur ne sonne qu'une fois, l'aller-retour ensuite se tait.
+     */
+    @Test
+    fun `une valeur déjà annoncée ne resonne pas`() {
+        val account = "compte-oscillation"
+        val note = grade()
+
+        assertNull(alerts().take(account, snapshot(15.60), listOf(note)))
+        assertNotNull(alerts().take(account, snapshot(15.70), listOf(note)))
+        assertNotNull(alerts().take(account, snapshot(15.60), listOf(note)))
+        assertNull(alerts().take(account, snapshot(15.70), listOf(note)))
+        assertNull(alerts().take(account, snapshot(15.60), listOf(note)))
+
+        assertEquals(
+            AverageAlerts.ALREADY_ANNOUNCED,
+            alerts().decisions(account).first().outcome,
+        )
+    }
+
     @Test
     fun `la référence est écrite de façon durable`() {
         val account = "compte-durable"

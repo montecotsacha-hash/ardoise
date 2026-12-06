@@ -34,6 +34,20 @@ data class NotificationStatus(
 }
 
 /**
+ * Une notification tentée, doublon compris.
+ *
+ * Le journal est la preuve, côté appareil, de ce qui a réellement sonné : il ne
+ * dépend d'aucune logique d'alerte, donc il dit aussi quand un envoi a été
+ * refusé comme doublon.
+ */
+data class NotificationPosting(
+    val at: Long,
+    val title: String,
+    val body: String,
+    val posted: Boolean,
+)
+
+/**
  * Local notifications — generated on-device after a sync.
  *
  * No school data is ever sent to a third-party service just to produce a
@@ -46,6 +60,25 @@ object LocalNotifications {
     private const val PREFS = "pronote_notifications"
     private const val KEY_LAST_AT = "lastAttemptAt"
     private const val KEY_LAST_OK = "lastAttemptDelivered"
+    private const val KEY_RECENT_POSTS = "recentPosts"
+    private const val KEY_JOURNAL = "journal"
+
+    /** Séparateur de champs : un caractère qu'aucun texte d'alerte ne contient. */
+    private const val SEP = '\u001f'
+
+    /**
+     * Fenêtre pendant laquelle un texte identique ne sonne pas deux fois.
+     *
+     * C'est la garantie de dernier recours du chemin d'envoi : quelle que soit
+     * la raison qui reposte la même alerte, elle ne réveille pas l'utilisateur
+     * une deuxième fois dans la semaine.
+     */
+    const val REPEAT_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
+
+    /** Assez pour comprendre une série d'alertes sans écrire à l'infini. */
+    const val MAX_JOURNAL = 40
+
+    private const val MAX_RECENT_POSTS = 20
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -100,14 +133,24 @@ object LocalNotifications {
      * C'est le seul moyen de prouver à l'utilisateur que ça marche vraiment.
      */
     fun notifyTest(context: Context) {
+        // Le test doit toujours sonner, même répété : il prouve le chemin.
         notify(
             context,
             "Ardoise",
             "Les alertes fonctionnent : tes nouvelles notes arriveront ici.",
+            dedupe = false,
         )
     }
 
-    fun notify(context: Context, title: String, body: String) {
+    fun notify(context: Context, title: String, body: String, dedupe: Boolean = true) {
+        val now = System.currentTimeMillis()
+        // Le même texte ne sonne jamais deux fois dans la fenêtre : une note ou
+        // une moyenne réannoncée par erreur s'arrête ici, au lieu de réveiller
+        // l'utilisateur toutes les heures.
+        if (dedupe && alreadyPosted(context, title, body, now)) {
+            record(context, NotificationPosting(now, title, body, posted = false))
+            return
+        }
         // La vérification vit ICI et pas seulement dans le helper : c'est la
         // seule forme que lint reconnaît, et elle reste vraie à l'exécution.
         recordAttempt(context, delivered = canNotify(context) && enabled(context))
@@ -157,7 +200,82 @@ object LocalNotifications {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
         }.isSuccess
         recordAttempt(context, delivered = posted)
+        if (posted) rememberPosted(context, title, body, now)
+        record(context, NotificationPosting(now, title, body, posted))
     }
+
+    /** Les dernières notifications tentées, la plus récente d'abord. */
+    fun journal(context: Context): List<NotificationPosting> {
+        val raw = prefs(context).getString(KEY_JOURNAL, null) ?: return emptyList()
+        return raw.split('\n').mapNotNull { line ->
+            val fields = line.split(SEP)
+            if (fields.size != 4) return@mapNotNull null
+            NotificationPosting(
+                at = fields[0].toLongOrNull() ?: return@mapNotNull null,
+                posted = fields[1] == "1",
+                title = fields[2],
+                body = fields[3],
+            )
+        }
+    }
+
+    fun clearJournal(context: Context) {
+        prefs(context).edit().remove(KEY_JOURNAL).commit()
+    }
+
+    /** Vrai si ce texte exact a déjà sonné dans la fenêtre de répétition. */
+    private fun alreadyPosted(
+        context: Context,
+        title: String,
+        body: String,
+        now: Long,
+    ): Boolean {
+        val fingerprint = fingerprint(title, body)
+        return recentPosts(context).any { (at, key) ->
+            key == fingerprint && at <= now && now - at <= REPEAT_WINDOW_MS
+        }
+    }
+
+    private fun recentPosts(context: Context): List<Pair<Long, String>> =
+        prefs(context).getString(KEY_RECENT_POSTS, null)
+            ?.split('\n')
+            ?.mapNotNull { line ->
+                val fields = line.split(SEP)
+                val at = fields.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+                val key = fields.getOrNull(1) ?: return@mapNotNull null
+                at to key
+            }
+            .orEmpty()
+
+    @Suppress("ApplySharedPref")
+    private fun rememberPosted(context: Context, title: String, body: String, now: Long) {
+        val kept = (listOf("$now$SEP${fingerprint(title, body)}") +
+            recentPosts(context).map { "${it.first}$SEP${it.second}" })
+            .take(MAX_RECENT_POSTS)
+        prefs(context).edit().putString(KEY_RECENT_POSTS, kept.joinToString("\n")).commit()
+    }
+
+    @Suppress("ApplySharedPref")
+    private fun record(context: Context, posting: NotificationPosting) {
+        val line = listOf(
+            posting.at.toString(),
+            if (posting.posted) "1" else "0",
+            posting.title,
+            posting.body,
+        ).joinToString(SEP.toString()) { it.replace(SEP, ' ').replace('\n', ' ') }
+        val previous = prefs(context).getString(KEY_JOURNAL, null)
+        val entries = (listOf(line) + previous.orEmpty().lines())
+            .filter { it.isNotBlank() }
+            .take(MAX_JOURNAL)
+        prefs(context).edit().putString(KEY_JOURNAL, entries.joinToString("\n")).commit()
+    }
+
+    /** Deux alertes identiques ont la même empreinte, d'un processus à l'autre. */
+    private fun fingerprint(title: String, body: String): String =
+        "${title.hashCode().toString(16)}-${body.hashCode().toString(16)}"
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** « Dernier essai » : la preuve, datée, que le chemin a été parcouru. */
     private fun recordAttempt(context: Context, delivered: Boolean) {

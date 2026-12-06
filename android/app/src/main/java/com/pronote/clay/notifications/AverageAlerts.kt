@@ -77,6 +77,7 @@ class AverageAlerts(private val context: Context) {
         val official = average != null &&
             average.source == AverageSource.OFFICIAL &&
             !average.value.isNaN()
+        val officialValue = average?.takeIf { official }
 
         // Une seule liste de raisons, dans l'ordre où elles décident : le
         // journal dit exactement ce qui a manqué.
@@ -90,13 +91,25 @@ class AverageAlerts(private val context: Context) {
             else -> null
         }
 
-        if (official) remember(accountId, average.value, average.period)
-        record(accountId, decision(average, baseline, newGrades.size, reason))
-        if (reason != null || average == null) return null
+        if (officialValue != null) remember(accountId, officialValue.value, officialValue.period)
+        // Une valeur DÉJÀ annoncée qui revient ne resonne pas : une moyenne qui
+        // oscille entre deux valeurs officielles sonnait à chaque passage du
+        // worker horaire, sans jamais dire quoi que ce soit de neuf.
+        val alreadyAnnounced = reason == null &&
+            officialValue != null &&
+            isAlreadyAnnounced(accountId, officialValue.value, officialValue.period)
+        val conclusion = when {
+            reason != null -> reason
+            alreadyAnnounced -> ALREADY_ANNOUNCED
+            else -> null
+        }
+        record(accountId, decision(average, baseline, newGrades.size, conclusion))
+        if (conclusion != null || officialValue == null || baseline == null) return null
 
+        rememberAnnounced(accountId, officialValue.value, officialValue.period)
         return LocalNotifications.averageChangeNotification(
-            average.value,
-            baseline?.value ?: return null,
+            officialValue.value,
+            baseline.value,
         )
     }
 
@@ -132,7 +145,11 @@ class AverageAlerts(private val context: Context) {
      */
     suspend fun forget(accountId: String) {
         withContext(Dispatchers.IO) {
-            prefs().edit().remove(key(accountId)).remove(decisionsKey(accountId)).commit()
+            prefs().edit()
+                .remove(key(accountId))
+                .remove(decisionsKey(accountId))
+                .remove(announcedKey(accountId))
+                .commit()
         }
     }
 
@@ -199,11 +216,45 @@ class AverageAlerts(private val context: Context) {
         outcome = reason ?: ANNOUNCED,
     )
 
+    /** Vrai si cette valeur, dans ce trimestre, a déjà été annoncée. */
+    private fun isAlreadyAnnounced(accountId: String, value: Double, period: String): Boolean =
+        announcedValues(accountId).any {
+            it.period == period && abs(it.value - value) < 0.005
+        }
+
+    private fun announcedValues(accountId: String): List<Baseline> {
+        val raw = prefs().getString(announcedKey(accountId), null) ?: return emptyList()
+        return raw.split('\n').mapNotNull { line ->
+            val parts = line.split('|')
+            val value = parts.getOrNull(0)?.toDoubleOrNull() ?: return@mapNotNull null
+            Baseline(value, parts.getOrNull(1).orEmpty())
+        }
+    }
+
+    /**
+     * Mémoire durable des valeurs annoncées : sans elle, une moyenne qui revient
+     * à une valeur déjà vue passait pour une évolution.
+     */
+    @Suppress("ApplySharedPref")
+    private suspend fun rememberAnnounced(accountId: String, value: Double, period: String) {
+        withContext(Dispatchers.IO) {
+            val kept = (
+                listOf("$value|$period") +
+                    announcedValues(accountId).map { "${it.value}|${it.period}" }
+                )
+                .distinct()
+                .take(MAX_ANNOUNCED)
+            prefs().edit().putString(announcedKey(accountId), kept.joinToString("\n")).commit()
+        }
+    }
+
     private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun key(accountId: String) = "lastAverage.$accountId"
 
     private fun decisionsKey(accountId: String) = "decisions.$accountId"
+
+    private fun announcedKey(accountId: String) = "announcedAverage.$accountId"
 
     companion object {
         private const val PREFS = "pronote_average_alerts"
@@ -216,6 +267,12 @@ class AverageAlerts(private val context: Context) {
 
         /** Ce que porte une décision qui a réellement posté une notification. */
         const val ANNOUNCED = "notifiée"
+
+        /** Valeur identique à une valeur déjà annoncée : rien de neuf à dire. */
+        const val ALREADY_ANNOUNCED = "valeur déjà annoncée"
+
+        /** Valeurs annoncées retenues : de quoi couvrir une oscillation. */
+        const val MAX_ANNOUNCED = 20
 
         /** Écart minimal entre deux moyennes pour valoir une alerte. */
         const val MIN_DELTA = 0.05

@@ -56,6 +56,20 @@ class HomePeriodMenuTest {
             composeRule.mainClock.advanceTimeBy(step)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(step))
         }
+        // L'instantané est écrit hors du fil principal (`commit()` sur le
+        // dispatcher IO) : le temps simulé ne fait pas avancer ce thread-là.
+        // On lui laisse donc un instant réel, en vidant la file principale à
+        // chaque tour, avant de conclure quoi que ce soit.
+        repeat(30) {
+            Thread.sleep(10)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        // Ce résultat arrive APRÈS le temps simulé : sans un dernier tour
+        // d'horloge, l'écran resterait sur l'état précédent.
+        repeat(12) {
+            composeRule.mainClock.advanceTimeBy(step)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(step))
+        }
         composeRule.waitForIdle()
     }
 

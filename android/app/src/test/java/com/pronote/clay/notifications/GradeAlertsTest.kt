@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -112,5 +113,45 @@ class GradeAlertsTest {
         assertNotNull(alerts.take("compte-efface", listOf(grade())))
         runBlocking { alerts.forget("compte-efface") }
         assertNotNull(alerts.take("compte-efface", listOf(grade())))
+    }
+
+    /** Le journal dit pourquoi une note a sonné, puis pourquoi elle se tait. */
+    @Test
+    fun `le journal explique une annonce puis un silence`() {
+        val alerts = alerts()
+        val note = grade()
+        alerts.take("compte-journal", listOf(note))
+        alerts.take("compte-journal", listOf(note))
+
+        // La plus récente d'abord : le silence, puis l'annonce qui l'a précédé.
+        val entries = alerts.decisions("compte-journal")
+        assertEquals(2, entries.size)
+        assertEquals(GradeAlerts.ALREADY, entries[0].outcome)
+        assertEquals(0, entries[0].unseen)
+        assertTrue(entries[1].posted)
+        assertEquals(GradeAlerts.ANNOUNCED, entries[1].outcome)
+        assertEquals(1, entries[1].received)
+        assertEquals(1, entries[1].unseen)
+        assertTrue(entries[1].note.contains("Contrôle"))
+    }
+
+    /** Un silence dû au réglage coupé se lit, sans consommer la note. */
+    @Test
+    fun `le journal note un réglage coupé sans retenir la note`() {
+        val alerts = alerts()
+        assertNull(
+            runBlocking { alerts.firstUnseen("compte-coupe", listOf(grade()), notify = false) },
+        )
+        assertEquals(GradeAlerts.DISABLED, alerts.decisions("compte-coupe").first().outcome)
+        assertNotNull(alerts.take("compte-coupe", listOf(grade())))
+    }
+
+    @Test
+    fun `supprimer mes données efface aussi le journal`() {
+        val alerts = alerts()
+        assertNotNull(alerts.take("compte-journal-efface", listOf(grade())))
+        assertTrue(alerts.decisions("compte-journal-efface").isNotEmpty())
+        runBlocking { alerts.forget("compte-journal-efface") }
+        assertTrue(alerts.decisions("compte-journal-efface").isEmpty())
     }
 }

@@ -57,7 +57,9 @@ import androidx.compose.ui.unit.sp
 import com.pronote.clay.data.backup.BackupManager
 import com.pronote.clay.data.remote.UpdateStatus
 import com.pronote.clay.notifications.AverageAlerts
+import com.pronote.clay.notifications.GradeAlerts
 import com.pronote.clay.notifications.LocalNotifications
+import com.pronote.clay.notifications.NotificationPosting
 import com.pronote.clay.notifications.NotificationStatus
 import com.pronote.clay.ui.components.ConfirmDeleteDialog
 import com.pronote.clay.ui.components.ClayButton
@@ -265,6 +267,8 @@ private fun NotificationsCard(viewModel: HomeViewModel) {
     val context = LocalContext.current
     var showLog by remember { mutableStateOf(false) }
     var log by remember { mutableStateOf(emptyList<AverageAlerts.Decision>()) }
+    var gradeLog by remember { mutableStateOf(emptyList<GradeAlerts.Decision>()) }
+    var postings by remember { mutableStateOf(emptyList<NotificationPosting>()) }
     var status by remember { mutableStateOf(LocalNotifications.status(context)) }
 
     // La permission se donne dans une feuille système : on relit l'état au
@@ -340,15 +344,17 @@ private fun NotificationsCard(viewModel: HomeViewModel) {
             }
             ClayDivider()
             ClaySettingRow(
-                title = "Journal des alertes de moyenne",
-                description = "La valeur officielle, le trimestre, la référence et le nombre de " +
-                    "notes nouvelles de chaque décision : de quoi comprendre pourquoi une " +
-                    "notification est partie, ou pas.",
+                title = "Journal des alertes",
+                description = "Chaque note reçue, chaque moyenne et chaque notification " +
+                    "réellement postée, avec la conclusion de l'application : de quoi comprendre " +
+                    "pourquoi une alerte est partie, ou pourquoi la même n'a pas sonné deux fois.",
             ) {
                 ClayPill(
                     text = "Voir",
                     onClick = {
+                        gradeLog = viewModel.gradeAlertLog()
                         log = viewModel.averageAlertLog()
+                        postings = LocalNotifications.journal(context)
                         showLog = true
                     },
                 )
@@ -357,12 +363,18 @@ private fun NotificationsCard(viewModel: HomeViewModel) {
     }
 
     if (showLog) {
-        AverageAlertLogDialog(
+        AlertLogDialog(
+            gradeEntries = gradeLog,
             entries = log,
+            postings = postings,
             onDismiss = { showLog = false },
             onClear = {
+                viewModel.clearGradeAlertLog()
                 viewModel.clearAverageAlertLog()
+                LocalNotifications.clearJournal(context)
+                gradeLog = emptyList()
                 log = emptyList()
+                postings = emptyList()
             },
         )
     }
@@ -372,10 +384,16 @@ private fun NotificationsCard(viewModel: HomeViewModel) {
  * Journal des décisions d'alerte : ce que l'app avait sous les yeux à chaque
  * synchro, et ce qu'elle en a conclu. C'est la seule réponse honnête à « mais
  * pourquoi cette notification ? » quand on n'était pas devant le téléphone.
+ *
+ * Notes et moyenne ont chacune leur section : une note qui revient se lit dans
+ * la première — « notifiée » quand elle est partie, « déjà annoncée » quand la
+ * mémoire l'a reconnue —, la moyenne dans la seconde.
  */
 @Composable
-private fun AverageAlertLogDialog(
+private fun AlertLogDialog(
+    gradeEntries: List<GradeAlerts.Decision>,
     entries: List<AverageAlerts.Decision>,
+    postings: List<NotificationPosting>,
     onDismiss: () -> Unit,
     onClear: () -> Unit,
 ) {
@@ -383,7 +401,7 @@ private fun AverageAlertLogDialog(
         onDismissRequest = onDismiss,
         title = { Text("Décisions d'alerte") },
         text = {
-            if (entries.isEmpty()) {
+            if (gradeEntries.isEmpty() && entries.isEmpty() && postings.isEmpty()) {
                 Text(
                     "Aucune décision enregistrée pour l'instant. Chaque synchronisation " +
                         "en ajoute une, qu'elle notifie ou non.",
@@ -391,40 +409,121 @@ private fun AverageAlertLogDialog(
                 )
             } else {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    entries.forEachIndexed { index, decision ->
-                        if (index > 0) ClayDivider()
+                    if (gradeEntries.isNotEmpty()) {
                         Text(
-                            formatAttempt(decision.at) + if (decision.posted) " · NOTIFIÉE" else "",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (decision.posted) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            fontWeight = if (decision.posted) FontWeight.SemiBold else null,
-                            modifier = Modifier.padding(top = if (index == 0) 0.dp else 12.dp),
+                            "Notes",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(bottom = 6.dp),
                         )
+                        gradeEntries.forEachIndexed { index, decision ->
+                            if (index > 0) ClayDivider()
+                            Text(
+                                formatAttempt(decision.at) +
+                                    if (decision.posted) " · NOTIFIÉE" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (decision.posted) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                fontWeight = if (decision.posted) FontWeight.SemiBold else null,
+                                modifier = Modifier.padding(top = if (index == 0) 0.dp else 12.dp),
+                            )
+                            Text(
+                                decision.note,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                "${decision.received} reçue(s) · ${decision.unseen} nouvelle(s)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                decision.outcome,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (entries.isNotEmpty()) {
                         Text(
-                            "${decision.average} · ${decision.period} · ${decision.source}",
-                            style = MaterialTheme.typography.bodyMedium,
+                            "Moyenne",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(
+                                top = if (gradeEntries.isEmpty()) 0.dp else 20.dp,
+                                bottom = 6.dp,
+                            ),
                         )
+                        entries.forEachIndexed { index, decision ->
+                            if (index > 0) ClayDivider()
+                            Text(
+                                formatAttempt(decision.at) +
+                                    if (decision.posted) " · NOTIFIÉE" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (decision.posted) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                fontWeight = if (decision.posted) FontWeight.SemiBold else null,
+                                modifier = Modifier.padding(top = if (index == 0) 0.dp else 12.dp),
+                            )
+                            Text(
+                                "${decision.average} · ${decision.period} · ${decision.source}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                "réf. ${decision.baseline} · ${decision.newGrades} note(s) nouvelle(s)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                decision.outcome,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (postings.isNotEmpty()) {
                         Text(
-                            "réf. ${decision.baseline} · ${decision.newGrades} note(s) nouvelle(s)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            "Notifications",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(
+                                top = if (gradeEntries.isEmpty() && entries.isEmpty()) 0.dp else 20.dp,
+                                bottom = 6.dp,
+                            ),
                         )
-                        Text(
-                            decision.outcome,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        postings.forEachIndexed { index, posting ->
+                            if (index > 0) ClayDivider()
+                            Text(
+                                formatAttempt(posting.at) +
+                                    if (posting.posted) " · AFFICHÉE" else " · DOUBLON IGNORÉ",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (posting.posted) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                fontWeight = if (posting.posted) FontWeight.SemiBold else null,
+                                modifier = Modifier.padding(top = if (index == 0) 0.dp else 12.dp),
+                            )
+                            Text(
+                                posting.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                posting.body,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
         dismissButton = {
-            if (entries.isNotEmpty()) {
+            if (gradeEntries.isNotEmpty() || entries.isNotEmpty() || postings.isNotEmpty()) {
                 TextButton(onClick = onClear) { Text("Effacer") }
             }
         },

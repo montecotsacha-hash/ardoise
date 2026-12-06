@@ -10,6 +10,8 @@ import com.pronote.clay.domain.GeneralAverage
 import com.pronote.clay.domain.TimetableLesson
 import com.pronote.clay.domain.PronoteSession
 import com.pronote.clay.domain.SchoolSnapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -64,20 +66,25 @@ class LocalDataSource(context: Context) {
     /**
      * Enregistre un instantané. [periodId] non nul le range aussi par
      * trimestre, ce qui permet de revenir sur un trimestre passé sans réseau.
+     *
+     * L'écriture est durable (`commit()`) et hors du fil principal : `apply()`
+     * rendait la main avant le disque, si bien qu'un worker tué juste après sa
+     * synchro repartait de l'instantané précédent — et annonçait une note déjà
+     * vue à chaque passage horaire. `commit()` bloque jusqu'à l'écriture, d'où
+     * le dispatcher IO : l'accueil ne saccade pas après une synchro.
      */
-    fun saveSnapshot(accountId: String, snapshot: SchoolSnapshot, periodId: String? = null) {
+    @Suppress("ApplySharedPref")
+    suspend fun saveSnapshot(accountId: String, snapshot: SchoolSnapshot, periodId: String? = null) {
         try {
-            prefs.edit()
-                .putString(snapshotKey(accountId), encodeSnapshot(snapshot).toString())
-                .apply()
-            if (periodId != null) {
-                prefs.edit()
-                    .putString(snapshotKey(accountId, periodId), encodeSnapshot(snapshot).toString())
-                    .apply()
+            val encoded = encodeSnapshot(snapshot).toString()
+            withContext(Dispatchers.IO) {
+                val editor = prefs.edit().putString(snapshotKey(accountId), encoded)
+                if (periodId != null) {
+                    editor.putString(snapshotKey(accountId, periodId), encoded)
+                }
+                editor.commit()
             }
-        }
-
-         catch (error: Throwable) {
+        } catch (error: Throwable) {
             Logger.warn("Local snapshot write failed")
         }
     }

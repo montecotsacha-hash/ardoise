@@ -59,8 +59,14 @@ class SyncWorker(
             // Une note déjà annoncée ne l'est plus jamais : la détection par
             // instantanés peut la redécouvrir (référence périmée, identifiants
             // renumérotés), la mémoire du contenu, non.
-            val unseenGrade = if (preferences.notifyNewGrades && snapshot != null) {
-                container.gradeAlerts.firstUnseen(accountId, result.newGrades)
+            // Le journal doit aussi expliquer un silence : la mémoire décide
+            // même quand le réglage est coupé, elle ne retient simplement rien.
+            val unseenGrade = if (snapshot != null) {
+                container.gradeAlerts.firstUnseen(
+                    accountId,
+                    result.newGrades,
+                    notify = preferences.notifyNewGrades,
+                )
             } else {
                 null
             }

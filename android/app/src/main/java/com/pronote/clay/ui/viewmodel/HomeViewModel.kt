@@ -17,6 +17,7 @@ import com.pronote.clay.domain.SubjectRow
 import com.pronote.clay.data.remote.UpdateChecker
 import com.pronote.clay.data.remote.UpdateStatus
 import com.pronote.clay.notifications.AverageAlerts
+import com.pronote.clay.notifications.GradeAlerts
 import com.pronote.clay.notifications.LocalNotifications
 import com.pronote.clay.notifications.PendingNotification
 import com.pronote.clay.sync.SyncManager
@@ -604,6 +605,17 @@ class HomeViewModel(
         viewModelScope.launch { container.averageAlerts.clearDecisions(accountId) }
     }
 
+    /** Journal des décisions de note, la plus récente d'abord. */
+    fun gradeAlertLog(): List<GradeAlerts.Decision> =
+        container.activeAccountId()
+            ?.let { container.gradeAlerts.decisions(it) }
+            .orEmpty()
+
+    fun clearGradeAlertLog() {
+        val accountId = container.activeAccountId() ?: return
+        viewModelScope.launch { container.gradeAlerts.clearDecisions(accountId) }
+    }
+
     private suspend fun emitNotifications(result: SyncManager.SyncResult) {
         val prefs = _preferences.value
         val snapshot = result.snapshot ?: return
@@ -618,10 +630,12 @@ class HomeViewModel(
 
         // Même mémoire durable que le worker : une note déjà annoncée, ici ou
         // en arrière-plan, ne sonne plus.
-        val unseenGrade = if (prefs.notifyNewGrades) {
-            accountId?.let { container.gradeAlerts.firstUnseen(it, result.newGrades) }
-        } else {
-            null
+        val unseenGrade = accountId?.let {
+            container.gradeAlerts.firstUnseen(
+                it,
+                result.newGrades,
+                notify = prefs.notifyNewGrades,
+            )
         }
 
         if (unseenGrade != null) {
