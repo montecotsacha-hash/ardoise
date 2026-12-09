@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,7 +118,14 @@ fun Modifier.frosted(
  */
 @Composable
 fun AmbientBackdrop(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    // Le fond change de couleur en fondu quand le thème bascule : passer du
+    // clair au sombre ne claque plus d'un coup.
+    val background by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.background,
+        animationSpec = tween(if (LocalReduceMotion.current) 0 else 360),
+        label = "backdrop",
+    )
+    Box(modifier.fillMaxSize().background(background))
 }
 
 internal fun Color.luminanceIsDark(): Boolean =

@@ -40,7 +40,7 @@ un compte Play public personnel gratuit :
 | Élément                     | Valeur                                                                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------ |
 | `applicationId`             | `com.pronote.clay`                                                                         |
-| Version                     | 2.1.9 « Bastingage » (versionCode 44)                                                   |
+| Version                     | 2.2.0 « Gréement » (versionCode 45)                                                     |
 | Android minimum / cible     | API 26 (8.0) / API 35                                                                      |
 | APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `d18c9b471eccd0d6d181eef630ae978edb2981e3fc011e0bd4c5259bfc173d38` |
 | Bundle pour magasins        | `Ardoise.aab` — SHA-256 `1d7622c6a0862b536397ff2be0060703eb7ded34719daca42cd3547a9cd8e02d` |

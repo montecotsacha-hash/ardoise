@@ -15,6 +15,7 @@ import com.pronote.clay.MainActivity
 import com.pronote.clay.core.AverageCalculator
 import com.pronote.clay.domain.Grade
 import com.pronote.clay.domain.Subject
+import java.util.Locale
 
 /**
  * Ce qu'Android autorise réellement.
@@ -60,25 +61,24 @@ object LocalNotifications {
     private const val PREFS = "pronote_notifications"
     private const val KEY_LAST_AT = "lastAttemptAt"
     private const val KEY_LAST_OK = "lastAttemptDelivered"
-    private const val KEY_RECENT_POSTS = "recentPosts"
+    private const val KEY_ANNOUNCED_EVENTS = "announcedEvents"
     private const val KEY_JOURNAL = "journal"
 
     /** Séparateur de champs : un caractère qu'aucun texte d'alerte ne contient. */
     private const val SEP = '\u001f'
 
     /**
-     * Fenêtre pendant laquelle un texte identique ne sonne pas deux fois.
+     * Événements annoncés retenus.
      *
-     * C'est la garantie de dernier recours du chemin d'envoi : quelle que soit
-     * la raison qui reposte la même alerte, elle ne réveille pas l'utilisateur
-     * une deuxième fois dans la semaine.
+     * Le refus de doublon ne regarde ni le texte ni une fenêtre de temps : il
+     * retient l'ÉVÉNEMENT (contenu d'une note, valeur et trimestre d'une
+     * moyenne). Deux notes différentes qui s'écrivent pareil sonnent donc
+     * toutes les deux, et une alerte déjà partie ne resonne jamais.
      */
-    const val REPEAT_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
+    const val MAX_ANNOUNCED_EVENTS = 200
 
     /** Assez pour comprendre une série d'alertes sans écrire à l'infini. */
     const val MAX_JOURNAL = 40
-
-    private const val MAX_RECENT_POSTS = 20
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -138,16 +138,22 @@ object LocalNotifications {
             context,
             "Ardoise",
             "Les alertes fonctionnent : tes nouvelles notes arriveront ici.",
-            dedupe = false,
         )
     }
 
-    fun notify(context: Context, title: String, body: String, dedupe: Boolean = true) {
+    /**
+     * Poste une alerte, sauf si son ÉVÉNEMENT a déjà sonné.
+     *
+     * [event] est l'identité de ce qui est annoncé — contenu d'une note, ou
+     * valeur et trimestre d'une moyenne — et non le texte affiché. `null`
+     * désactive le refus : c'est le cas du test manuel.
+     */
+    fun notify(context: Context, title: String, body: String, event: String? = null) {
         val now = System.currentTimeMillis()
-        // Le même texte ne sonne jamais deux fois dans la fenêtre : une note ou
-        // une moyenne réannoncée par erreur s'arrête ici, au lieu de réveiller
-        // l'utilisateur toutes les heures.
-        if (dedupe && alreadyPosted(context, title, body, now)) {
+        // Deux notes différentes s'écrivent parfois pareil (« 12/20 en maths ») :
+        // comparer le texte les étouffait. Comparer l'événement les distingue,
+        // et aucune fenêtre de temps ne bloque plus une vraie alerte.
+        if (event != null && alreadyAnnounced(context, event)) {
             record(context, NotificationPosting(now, title, body, posted = false))
             return
         }
@@ -200,7 +206,7 @@ object LocalNotifications {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
         }.isSuccess
         recordAttempt(context, delivered = posted)
-        if (posted) rememberPosted(context, title, body, now)
+        if (posted && event != null) rememberAnnounced(context, event)
         record(context, NotificationPosting(now, title, body, posted))
     }
 
@@ -223,37 +229,44 @@ object LocalNotifications {
         prefs(context).edit().remove(KEY_JOURNAL).commit()
     }
 
-    /** Vrai si ce texte exact a déjà sonné dans la fenêtre de répétition. */
-    private fun alreadyPosted(
-        context: Context,
-        title: String,
-        body: String,
-        now: Long,
-    ): Boolean {
-        val fingerprint = fingerprint(title, body)
-        return recentPosts(context).any { (at, key) ->
-            key == fingerprint && at <= now && now - at <= REPEAT_WINDOW_MS
-        }
-    }
+    /** Vrai si cet événement exact a déjà sonné, quelle que soit la date. */
+    private fun alreadyAnnounced(context: Context, event: String): Boolean =
+        announcedEvents(context).contains(event)
 
-    private fun recentPosts(context: Context): List<Pair<Long, String>> =
-        prefs(context).getString(KEY_RECENT_POSTS, null)
+    private fun announcedEvents(context: Context): List<String> =
+        prefs(context).getString(KEY_ANNOUNCED_EVENTS, null)
             ?.split('\n')
-            ?.mapNotNull { line ->
-                val fields = line.split(SEP)
-                val at = fields.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-                val key = fields.getOrNull(1) ?: return@mapNotNull null
-                at to key
-            }
+            ?.filter { it.isNotBlank() }
             .orEmpty()
 
     @Suppress("ApplySharedPref")
-    private fun rememberPosted(context: Context, title: String, body: String, now: Long) {
-        val kept = (listOf("$now$SEP${fingerprint(title, body)}") +
-            recentPosts(context).map { "${it.first}$SEP${it.second}" })
-            .take(MAX_RECENT_POSTS)
-        prefs(context).edit().putString(KEY_RECENT_POSTS, kept.joinToString("\n")).commit()
+    private fun rememberAnnounced(context: Context, event: String) {
+        val kept = (listOf(event) + announcedEvents(context))
+            .distinct()
+            .take(MAX_ANNOUNCED_EVENTS)
+        prefs(context).edit().putString(KEY_ANNOUNCED_EVENTS, kept.joinToString("\n")).commit()
     }
+
+    /**
+     * Événement « nouvelle note » : le contenu, jamais l'identifiant (Pronote le
+     * renumérote) ni le texte (deux notes distinctes peuvent s'écrire pareil).
+     */
+    fun gradeEvent(accountId: String, grade: Grade): String = listOf(
+        "note",
+        accountId,
+        grade.subjectId,
+        grade.date,
+        grade.title,
+        number(grade.value),
+        number(grade.maxValue),
+        number(grade.coefficient),
+    ).joinToString("|") { it.replace('|', ' ').replace('\n', ' ') }
+
+    /** Événement « moyenne » : la valeur affichée et le trimestre, rien d'autre. */
+    fun averageEvent(accountId: String, value: Double, period: String?): String =
+        "moyenne|$accountId|${String.format(Locale.US, "%.2f", value)}|${period.orEmpty()}"
+
+    private fun number(value: Double): String = String.format(Locale.US, "%.3f", value)
 
     @Suppress("ApplySharedPref")
     private fun record(context: Context, posting: NotificationPosting) {
@@ -269,10 +282,6 @@ object LocalNotifications {
             .take(MAX_JOURNAL)
         prefs(context).edit().putString(KEY_JOURNAL, entries.joinToString("\n")).commit()
     }
-
-    /** Deux alertes identiques ont la même empreinte, d'un processus à l'autre. */
-    private fun fingerprint(title: String, body: String): String =
-        "${title.hashCode().toString(16)}-${body.hashCode().toString(16)}"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

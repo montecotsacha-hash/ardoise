@@ -41,7 +41,7 @@ class AverageAlertsTest {
         account: String,
         snapshot: SchoolSnapshot?,
         newGrades: List<Grade> = emptyList(),
-    ): String? = runBlocking { takeAlert(account, snapshot, newGrades) }
+    ): String? = runBlocking { takeAlert(account, snapshot, newGrades)?.body }
 
     private fun grade(id: String = "g1", value: Double = 12.0) = Grade(
         id = id,

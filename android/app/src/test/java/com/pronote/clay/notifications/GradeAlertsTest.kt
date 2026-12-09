@@ -76,6 +76,16 @@ class GradeAlertsTest {
         assertNull(alerts.take("compte-renumerote", listOf(grade("g-42"))))
     }
 
+    /** [unseen] ne retient rien : deux lectures voient la même note inédite. */
+    @Test
+    fun `unseen ne retient rien et ignore la renumérotation`() {
+        val alerts = alerts()
+
+        assertEquals(1, runBlocking { alerts.unseen("compte-unseen", listOf(grade("g-7"))) }.size)
+        assertEquals(1, runBlocking { alerts.unseen("compte-unseen", listOf(grade("g-8"))) }.size)
+        assertTrue(alerts.decisions("compte-unseen").isEmpty())
+    }
+
     @Test
     fun `une vraie nouvelle note passe`() {
         val alerts = alerts()

@@ -60,18 +60,24 @@ class AverageAlerts(private val context: Context) {
         val posted: Boolean get() = outcome == ANNOUNCED
     }
 
+    /** Corps de l'alerte et son événement : la valeur et le trimestre annoncés. */
+    data class AverageAlert(val body: String, val event: String)
+
     /**
      * Corps de l'alerte à poster, ou null quand il n'y a rien de neuf à dire.
      *
      * La référence avance à chaque synchro réussie, même quand aucune alerte
      * ne part : sinon la comparaison suivante se ferait contre une valeur
      * vieille de plusieurs heures.
+     *
+     * [newGrades] doit être la liste des notes dont le CONTENU n'a jamais été
+     * annoncé : une note renumérotée par le serveur n'est pas une arrivée.
      */
     suspend fun takeAlert(
         accountId: String,
         snapshot: SchoolSnapshot?,
         newGrades: List<Grade>,
-    ): String? {
+    ): AverageAlert? {
         val average = snapshot?.generalAverage
         val baseline = baseline(accountId)
         val official = average != null &&
@@ -107,9 +113,16 @@ class AverageAlerts(private val context: Context) {
         if (conclusion != null || officialValue == null || baseline == null) return null
 
         rememberAnnounced(accountId, officialValue.value, officialValue.period)
-        return LocalNotifications.averageChangeNotification(
-            officialValue.value,
-            baseline.value,
+        return AverageAlert(
+            body = LocalNotifications.averageChangeNotification(
+                officialValue.value,
+                baseline.value,
+            ),
+            event = LocalNotifications.averageEvent(
+                accountId,
+                officialValue.value,
+                officialValue.period,
+            ),
         )
     }
 

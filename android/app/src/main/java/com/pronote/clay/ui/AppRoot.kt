@@ -50,6 +50,7 @@ fun AppRoot(viewModel: HomeViewModel) {
                     context,
                     current.notification.title,
                     current.notification.body,
+                    event = current.notification.event,
                 )
                 viewModel.consumeEvent()
             }

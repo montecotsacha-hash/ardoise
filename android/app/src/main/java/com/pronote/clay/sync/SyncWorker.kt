@@ -51,10 +51,13 @@ class SyncWorker(
             // La référence de moyenne avance à CHAQUE synchro réussie, même
             // quand c'est une note qui est annoncée : sinon l'alerte suivante
             // comparerait à une valeur vieille de plusieurs heures.
+            // Seul le CONTENU jamais vu compte comme une arrivée : une note
+            // renumérotée par le serveur ne doit pas faire parler la moyenne.
+            val unseenGrades = container.gradeAlerts.unseen(accountId, result.newGrades)
             val averageAlert = container.averageAlerts.takeAlert(
                 accountId,
                 snapshot,
-                result.newGrades,
+                unseenGrades,
             )
             // Une note déjà annoncée ne l'est plus jamais : la détection par
             // instantanés peut la redécouvrir (référence périmée, identifiants
@@ -77,12 +80,14 @@ class SyncWorker(
                     applicationContext,
                     "Nouvelle note",
                     LocalNotifications.newGradeNotification(grade, subject),
+                    event = LocalNotifications.gradeEvent(accountId, grade),
                 )
             } else if (preferences.notifyAverageChange && averageAlert != null) {
                 LocalNotifications.notify(
                     applicationContext,
                     "Ta moyenne a changé",
-                    averageAlert,
+                    averageAlert.body,
+                    event = averageAlert.event,
                 )
             }
         }

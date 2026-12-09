@@ -624,8 +624,13 @@ class HomeViewModel(
         // seule fois. L'ancienne comparaison « avant / après » sonnait à
         // chaque heure, parce que l'estimation et l'officielle se relayaient.
         val accountId = container.activeAccountId()
+        // Seul le CONTENU jamais vu compte comme une arrivée : une note
+        // renumérotée par le serveur ne doit pas faire parler la moyenne.
+        val unseenGrades = accountId?.let {
+            container.gradeAlerts.unseen(it, result.newGrades)
+        }.orEmpty()
         val averageAlert = accountId?.let {
-            container.averageAlerts.takeAlert(it, snapshot, result.newGrades)
+            container.averageAlerts.takeAlert(it, snapshot, unseenGrades)
         }
 
         // Même mémoire durable que le worker : une note déjà annoncée, ici ou
@@ -645,6 +650,7 @@ class HomeViewModel(
                 PendingNotification(
                     title = "Nouvelle note",
                     body = LocalNotifications.newGradeNotification(grade, subject),
+                    event = accountId?.let { LocalNotifications.gradeEvent(it, grade) },
                 ),
             )
             return
@@ -654,7 +660,8 @@ class HomeViewModel(
             _events.value = HomeEvent.Notify(
                 PendingNotification(
                     title = "Ta moyenne a changé",
-                    body = averageAlert,
+                    body = averageAlert.body,
+                    event = averageAlert.event,
                 ),
             )
         }

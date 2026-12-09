@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pronote.clay.ui.components.ClayButton
+import com.pronote.clay.ui.components.ClayReveal
 import com.pronote.clay.ui.components.ClaySurface
 import com.pronote.clay.ui.components.clay
 
@@ -38,52 +39,55 @@ fun LockScreen(onUnlock: () -> Unit) {
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center,
     ) {
-        ClaySurface(
-            modifier = Modifier.padding(horizontal = 26.dp),
-            depth = 16.dp,
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 26.dp, vertical = 30.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        // La carte se pose en douceur : le verrou n'apparaît plus d'un bloc.
+        ClayReveal {
+            ClaySurface(
+                modifier = Modifier.padding(horizontal = 26.dp),
+                depth = 16.dp,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clay(
-                            depth = 8.dp,
-                            shape = RoundedCornerShape(22.dp),
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        ),
-                    contentAlignment = Alignment.Center,
+                Column(
+                    modifier = Modifier.padding(horizontal = 26.dp, vertical = 30.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Fingerprint,
-                        contentDescription = null,
-                        modifier = Modifier.size(34.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clay(
+                                depth = 8.dp,
+                                shape = RoundedCornerShape(22.dp),
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Fingerprint,
+                            contentDescription = null,
+                            modifier = Modifier.size(34.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text(
+                        text = "Ardoise est verrouillé",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Empreinte, visage ou code de l'appareil requis pour reprendre.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    ClayButton(
+                        text = "Déverrouiller",
+                        onClick = onUnlock,
+                        icon = Icons.Rounded.Fingerprint,
+                        modifier = Modifier.width(210.dp),
                     )
                 }
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    text = "Ardoise est verrouillé",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Empreinte, visage ou code de l'appareil requis pour reprendre.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(24.dp))
-                ClayButton(
-                    text = "Déverrouiller",
-                    onClick = onUnlock,
-                    icon = Icons.Rounded.Fingerprint,
-                    modifier = Modifier.width(210.dp),
-                )
             }
         }
     }

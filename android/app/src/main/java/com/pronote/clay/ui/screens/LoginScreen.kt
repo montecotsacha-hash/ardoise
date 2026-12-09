@@ -1,5 +1,7 @@
 package com.pronote.clay.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -75,6 +77,7 @@ import com.pronote.clay.ui.components.ClayButton
 import com.pronote.clay.ui.components.ClayDivider
 import com.pronote.clay.ui.components.ClayErrorBox
 import com.pronote.clay.ui.components.ClayPill
+import com.pronote.clay.ui.components.ClayReveal
 import com.pronote.clay.ui.components.ClaySectionTitle
 import com.pronote.clay.ui.components.ClaySurface
 import com.pronote.clay.ui.components.clay
@@ -216,18 +219,26 @@ private fun LoginFields(
         keyboardType = KeyboardType.Password,
         trailing = {
             IconButton(onClick = onTogglePassword) {
-                Icon(
-                    if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = if (showPassword) "Masquer" else "Afficher",
-                    modifier = Modifier.size(18.dp),
-                )
+                // L'icône se fond dans la nouvelle au lieu de sauter d'un coup.
+                Crossfade(
+                    targetState = showPassword,
+                    animationSpec = tween(180),
+                    label = "eye",
+                ) { shown ->
+                    Icon(
+                        if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = if (shown) "Masquer" else "Afficher",
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         },
     )
 
     if (error != null) {
         Spacer(Modifier.height(16.dp))
-        ClayErrorBox(message = error.message, hint = error.hint)
+        // Le message d'erreur se pose au lieu de surgir d'un bloc.
+        ClayReveal(key = error) { ClayErrorBox(message = error.message, hint = error.hint) }
     }
 }
 

@@ -2,6 +2,7 @@ package com.pronote.clay.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -679,8 +680,10 @@ private fun HomeSubjectsBlock(
                 emptyHint ?: "Les matières apparaîtront après une synchronisation.",
             )
         } else {
-            subjects.forEach { row ->
-                SubjectRowCard(row)
+            subjects.forEachIndexed { index, row ->
+                // Chaque matière entre l'une après l'autre : la liste se déplie
+                // au lieu d'apparaître d'un bloc.
+                ClayReveal(index = index) { SubjectRowCard(row) }
                 Spacer(Modifier.height(ClayDimens.ItemGap))
             }
         }
@@ -705,8 +708,11 @@ private fun HomeGradesBlock(
                 emptyHint ?: "Les nouvelles notes s'afficheront ici.",
             )
         } else {
-            grades.take(8).forEach { grade ->
-                GradeRowCard(grade, snapshot?.subjects) { onSelect(grade) }
+            grades.take(8).forEachIndexed { index, grade ->
+                // Même cascade que les matières : les notes arrivent une à une.
+                ClayReveal(index = index) {
+                    GradeRowCard(grade, snapshot?.subjects) { onSelect(grade) }
+                }
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -777,15 +783,23 @@ private fun HomeTopBar(
                 pronoteFirstName = snapshot?.student?.firstName,
                 pronoteLastName = snapshot?.student?.lastName,
             )
-            Text(
-                if (greeting != null) "Bonjour $greeting" else "Bonjour",
-                fontSize = 32.sp,
-                lineHeight = 36.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-1).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // Le nom arrive en fondu quand la synchro le découvre : le titre
+            // ne se réécrit plus d'un coup sous les yeux.
+            Crossfade(
+                targetState = greeting,
+                animationSpec = tween(if (LocalReduceMotion.current) 0 else 320),
+                label = "greeting",
+            ) { name ->
+                Text(
+                    if (name != null) "Bonjour $name" else "Bonjour",
+                    fontSize = 32.sp,
+                    lineHeight = 36.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-1).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 listOfNotNull(
                     snapshot?.student?.className?.takeIf { it.isNotBlank() },

@@ -42,6 +42,18 @@ class GradeAlerts(private val context: Context) {
     }
 
     /**
+     * Les notes dont le CONTENU n'a jamais été annoncé. Ne retient rien et
+     * n'écrit aucune décision : [firstUnseen] s'en charge. Sert à savoir si une
+     * alerte de moyenne repose sur une vraie arrivée, et non sur une note
+     * renumérotée par le serveur.
+     */
+    suspend fun unseen(accountId: String, grades: List<Grade>): List<Grade> =
+        withContext(Dispatchers.IO) {
+            val remembered = remembered(accountId).toSet()
+            grades.filter { signature(it) !in remembered }
+        }
+
+    /**
      * La première note de [grades] jamais annoncée, ou null si toutes le sont
      * déjà.
      *
