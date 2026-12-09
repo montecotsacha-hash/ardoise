@@ -1,15 +1,15 @@
 {
-  "version": "2.1.9",
-  "codename": "Bastingage",
-  "versionCode": 44,
-  "bundle": "index-CiSen3L4.js",
+  "version": "2.2.0",
+  "codename": "Gréement",
+  "versionCode": 45,
+  "bundle": "index-B5xVcL6b.js",
   "assetCount": 11,
-  "assetsSha256": "81cf00ae23293ae9bd9540370d11fa7e17d17ca96bfa3993def9d0d9c4a1d85f",
+  "assetsSha256": "85e7c87ee5fd9d2f85a462d7412f24f50fd03c52fdc7d4d061113df723306e48",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.1.9",
-    "versionCode": 44,
-    "size": 13340504,
-    "sha256": "d18c9b471eccd0d6d181eef630ae978edb2981e3fc011e0bd4c5259bfc173d38"
+    "versionName": "2.2.0",
+    "versionCode": 45,
+    "size": 13356884,
+    "sha256": "001980bf8b2b37c48b914495f3d440fb331a4e9d991845bd10f7d10da2823c6a"
   }
 }
