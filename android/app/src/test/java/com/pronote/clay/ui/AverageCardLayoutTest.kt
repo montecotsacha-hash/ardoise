@@ -17,7 +17,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -120,13 +119,28 @@ class AverageCardLayoutTest {
     }
 
     @Test
-    fun `le simulateur de note s'ouvre sur la carte`() {
-        render(fontScale = 1f)
-        composeRule.onNodeWithText("Et si…").performClick()
-        composeRule.mainClock.advanceTimeBy(600)
+    fun `la carte n'affiche plus les capsules de source ni le simulateur`() {
+        // Une moyenne calculée affichait auparavant « Moyenne calculée » et
+        // « Et si… » : les deux capsules ont quitté la carte.
+        val computed = summary.copy(
+            source = AverageSource.CALCULATED,
+            display = "15,42",
+        )
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            AppTheme {
+                Box(Modifier.width(360.dp).padding(horizontal = 20.dp)) {
+                    AverageCard(average = computed)
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(1_500)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Note /20").assertExists()
-        composeRule.onNodeWithText("Coefficient").assertExists()
+
+        composeRule.onNodeWithText("Moyenne calculée").assertDoesNotExist()
+        composeRule.onNodeWithText("Moyenne officielle").assertDoesNotExist()
+        composeRule.onNodeWithText("Et si…").assertDoesNotExist()
+        composeRule.onNodeWithText("Note /20").assertDoesNotExist()
     }
 
     @Test

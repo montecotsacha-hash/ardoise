@@ -9,7 +9,6 @@ import com.pronote.clay.core.PronoteResult
 import com.pronote.clay.core.SchoolSearch
 import com.pronote.clay.core.SchoolSuggestion
 import com.pronote.clay.data.remote.Diagnosis
-import com.pronote.clay.domain.AttendanceEntry
 import com.pronote.clay.domain.AverageSummary
 import com.pronote.clay.domain.Preferences
 import com.pronote.clay.domain.SchoolSnapshot
@@ -231,27 +230,7 @@ class HomeViewModel(
     private val _history = MutableStateFlow<List<com.pronote.clay.domain.HistoryPoint>>(emptyList())
     val history: StateFlow<List<com.pronote.clay.domain.HistoryPoint>> = _history.asStateFlow()
 
-    /**
-     * Absences et retards : le cache s'affiche tout de suite, le réseau
-     * confirme ensuite. Le bloc d'accueil n'attend donc jamais la synchro.
-     */
-    private val _attendance = MutableStateFlow<List<AttendanceEntry>>(emptyList())
-    val attendance: StateFlow<List<AttendanceEntry>> = _attendance.asStateFlow()
-
-    private fun loadCachedAttendance(accountId: String?) {
-        _attendance.value = accountId?.let { container.getAttendance.cached(it) }.orEmpty()
-    }
-
-    private suspend fun refreshAttendance(accountId: String) {
-        when (val result = container.getAttendance.execute(accountId)) {
-            is PronoteResult.Success -> _attendance.value = result.value
-            // Une panne réseau ne doit pas vider le bloc : le cache reste.
-            is PronoteResult.Failure -> Unit
-        }
-    }
-
     private fun refreshPeriods(accountId: String?) {
-        loadCachedAttendance(accountId)
         if (accountId == null) {
             _periods.value = emptyList()
             _selectedPeriod.value = null
@@ -421,7 +400,6 @@ class HomeViewModel(
             when (val restored = container.refreshSession.execute(accountId)) {
                 is PronoteResult.Success -> {
                     sessionValid = true
-                    refreshAttendance(accountId)
                     sync(force = false)
                 }
                 is PronoteResult.Failure -> {
@@ -733,7 +711,6 @@ class HomeViewModel(
                     sessionValid = true
                     val snapshot = container.getCachedData.execute(accountId)
                     refreshPeriods(accountId)
-                    refreshAttendance(accountId)
                     _state.value = if (snapshot != null) {
                         buildSuccess(snapshot, refreshing = false)
                     } else {

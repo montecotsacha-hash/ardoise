@@ -604,6 +604,28 @@ private fun AppearanceCard(viewModel: HomeViewModel) {
                 )
             }
             ClayDivider()
+            // Avant Android 12, la barre ne sait ni flouter ni réfracter : le
+            // réglage n'est pas proposé plutôt que de promettre un effet absent.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ClaySettingRow(
+                    title = "Liquid Glass",
+                    description = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        "La barre de navigation agit comme une lentille de verre : elle déforme " +
+                            "le contenu qui passe dessous."
+                    } else {
+                        "La barre de navigation devient un verre flouté. La déformation 3D " +
+                            "demande Android 13."
+                    },
+                ) {
+                    Switch(
+                        checked = preferences.liquidGlass,
+                        onCheckedChange = {
+                            viewModel.updatePreferences(preferences.copy(liquidGlass = it))
+                        },
+                    )
+                }
+                ClayDivider()
+            }
             ClaySettingRow(
                 title = "Réduire les animations",
                 description = "Plus d'apparitions ni de glissements : les écrans changent " +

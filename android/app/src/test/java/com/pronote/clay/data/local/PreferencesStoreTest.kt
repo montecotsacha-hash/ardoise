@@ -34,6 +34,17 @@ class PreferencesStoreTest {
     }
 
     @Test
+    fun `the liquid glass option is off by default and round-trips`() {
+        assertFalse(store.load().liquidGlass)
+
+        store.save(Preferences(liquidGlass = true))
+        assertTrue(store.load().liquidGlass)
+
+        store.save(Preferences(liquidGlass = false))
+        assertFalse(store.load().liquidGlass)
+    }
+
+    @Test
     fun `saving the lock keeps the other preferences untouched`() {
         store.save(Preferences(autoSync = false, notifyNewGrades = false, biometricLock = true))
 

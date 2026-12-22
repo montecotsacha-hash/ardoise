@@ -1,15 +1,15 @@
 {
-  "version": "2.2.1",
-  "codename": "Tillac",
-  "versionCode": 46,
-  "bundle": "index-BPZ_93fy.js",
+  "version": "2.3.0",
+  "codename": "Sceau",
+  "versionCode": 47,
+  "bundle": "index-WYWkDoWZ.js",
   "assetCount": 11,
-  "assetsSha256": "c8f22fbf4a251dd6f6826b76b15ec55b37453b43617df7d60e27a1a1c520a418",
+  "assetsSha256": "cd2632a35767870b02a1c2c2e53a3d3d11772c9ee357a601da6d92a850d74cd5",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.2.1",
-    "versionCode": 46,
+    "versionName": "2.3.0",
+    "versionCode": 47,
     "size": 13356888,
-    "sha256": "4c7f6e7bac789687643a4342f815554c09bd4025bb02a552d6ac665a3d6a0c4a"
+    "sha256": "8ce39ff226c1a19977491dd9ed60efb1363e7a13c248cefaa2bd33da52667144"
   }
 }

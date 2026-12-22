@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/montecotsacha-hash/ardoise/releases/latest"><img alt="Dernière version" src="https://img.shields.io/badge/version-2.2.1-8B63D9"></a>
+  <a href="https://github.com/montecotsacha-hash/ardoise/releases/latest"><img alt="Dernière version" src="https://img.shields.io/badge/version-2.3.0-8B63D9"></a>
   <img alt="Android 8.0 et plus" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84">
   <a href="https://ardoise.freebuff.page"><img alt="Téléchargement" src="https://img.shields.io/badge/t%C3%A9l%C3%A9charger-Ardoise.apk-9B7BE0"></a>
 </p>
@@ -63,7 +63,8 @@ Prises sur l'application réelle, sur un émulateur de 720 × 1560 pixels.
 - **Session qui se répare seule** — un jeton expiré est renouvelé et la requête
   rejouée : plus de déconnexion/reconnexion manuelle.
 - **Thème clair, sombre ou système**, couleurs Material You, verrouillage
-  biométrique.
+  biométrique, et barre de navigation « Liquid Glass » en option (réfraction du
+  contenu sur Android 13+, flou sur Android 12).
 
 ## Installation
 

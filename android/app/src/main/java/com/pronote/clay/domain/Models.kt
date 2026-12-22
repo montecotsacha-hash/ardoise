@@ -150,6 +150,8 @@ data class Preferences(
     val homeBlocks: List<String> = emptyList(),
     /** Réduit les animations, sans changer le reste de l'interface. */
     val reduceMotion: Boolean = false,
+    /** Barre de navigation en verre liquide : le contenu dessous est déformé. */
+    val liquidGlass: Boolean = false,
 )
 
 enum class AttendanceKind { ABSENCE, DELAY }

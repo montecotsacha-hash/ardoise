@@ -1,8 +1,10 @@
 package com.pronote.clay.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
@@ -126,12 +128,21 @@ fun ClaySurface(
     depth: androidx.compose.ui.unit.Dp = 10.dp,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(28.dp),
     onClick: (() -> Unit)? = null,
+    /** Amplitude de l'écrasement au toucher (1 = aucun mouvement). */
+    pressedScale: Float = 0.98f,
+    /** Durée et courbe du toucher : plus douces pour les cartes sensibles. */
+    pressAnimationSpec: AnimationSpec<Float> = spring(),
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val reduceMotion = LocalReduceMotion.current
     // A gentle squish on press keeps the clay feeling tactile without being showy.
-    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, label = "clay-press")
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) pressedScale else 1f,
+        animationSpec = pressAnimationSpec,
+        label = "clay-press",
+    )
 
     // Hosted surface: a tone clearly separated from the canvas, with a hairline
     // outline. Les cartes reprenaient le ton « surfaceContainerLow », presque

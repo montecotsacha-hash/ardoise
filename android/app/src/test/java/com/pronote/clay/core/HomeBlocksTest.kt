@@ -12,7 +12,6 @@ class HomeBlocksTest {
             listOf(
                 HomeBlocks.AVERAGE,
                 HomeBlocks.HISTORY,
-                HomeBlocks.ATTENDANCE,
                 HomeBlocks.SUBJECTS,
                 HomeBlocks.GRADES,
                 HomeBlocks.TARGET,
@@ -30,6 +29,16 @@ class HomeBlocksTest {
         assertEquals(HomeBlocks.DEFAULT.size, normalized.size)
         assertEquals(listOf(HomeBlocks.GRADES, HomeBlocks.AVERAGE), normalized.take(2))
         assertEquals(normalized.size, normalized.distinct().size)
+    }
+
+    @Test
+    fun `l'ancien bloc vie scolaire est retire sans casser l'ordre stocke`() {
+        val stored = listOf("attendance", HomeBlocks.GRADES, HomeBlocks.AVERAGE)
+        val normalized = HomeBlocks.normalize(stored)
+
+        assertEquals(listOf(HomeBlocks.GRADES, HomeBlocks.AVERAGE), normalized.take(2))
+        assertEquals(HomeBlocks.DEFAULT.toSet(), normalized.toSet())
+        assertEquals(HomeBlocks.DEFAULT.size, normalized.size)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.pronote.clay.ui
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -53,16 +54,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.pronote.clay.data.remote.UpdateStatus
+import com.pronote.clay.ui.components.LiquidGlassBackdrop
 import com.pronote.clay.ui.components.UpdateAvailableDialog
 import com.pronote.clay.ui.screens.HomeScreen
 import com.pronote.clay.ui.screens.SettingsScreen
 import com.pronote.clay.ui.screens.TimetableScreen
+import com.pronote.clay.ui.theme.AmbientBackdrop
 import com.pronote.clay.ui.theme.LocalReduceMotion
 import com.pronote.clay.ui.viewmodel.HomeViewModel
 import com.pronote.clay.ui.viewmodel.TimetableViewModel
@@ -91,6 +101,10 @@ enum class AppSection(val label: String, val icon: ImageVector) {
 @Composable
 fun AppShell(viewModel: HomeViewModel) {
     val reduceMotion = LocalReduceMotion.current
+    val preferences by viewModel.preferences.collectAsState()
+    // Le flou et la réfraction demandent Android 12 (RenderEffect) ; le réglage
+    // n'est de toute façon proposé qu'à partir de cette version.
+    val liquidGlass = preferences.liquidGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var section by rememberSaveable { mutableStateOf(AppSection.Dashboard) }
 
     // Retour système : depuis une autre section, il ramène à l'accueil au lieu
@@ -99,8 +113,33 @@ fun AppShell(viewModel: HomeViewModel) {
         section = AppSection.Dashboard
     }
 
+    // Le contenu est enregistré dans une couche pour que la barre de navigation
+    // puisse le relire à travers son verre. Sans le réglage, aucune couche
+    // n'est créée ni redessinée.
+    val backdrop = rememberGraphicsLayer()
+    val captureBackdrop = liquidGlass
+
     Box(Modifier.fillMaxSize()) {
-        AnimatedContent(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (captureBackdrop) {
+                        Modifier.drawWithContent {
+                            backdrop.record {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(backdrop)
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            // Le verre a besoin d'un fond opaque pour réfracter quelque chose
+            // même sous une zone vide de l'écran.
+            if (captureBackdrop) AmbientBackdrop()
+            AnimatedContent(
             targetState = section,
             transitionSpec = {
                 // Accessibilité : un changement de section devient instantané.
@@ -147,11 +186,14 @@ fun AppShell(viewModel: HomeViewModel) {
                     onBack = { section = AppSection.Dashboard },
                 )
             }
+            }
         }
 
         FloatingNavBar(
             section = section,
             onSelect = { section = it },
+            liquidGlass = liquidGlass,
+            backdrop = if (captureBackdrop) backdrop else null,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -183,11 +225,14 @@ private val NavBarHeight = 52.dp
 private fun FloatingNavBar(
     section: AppSection,
     onSelect: (AppSection) -> Unit,
+    liquidGlass: Boolean,
+    backdrop: GraphicsLayer?,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val reduceMotion = LocalReduceMotion.current
     val tabs = AppSection.entries
+    var pillOrigin by remember { mutableStateOf(Offset.Zero) }
 
     // Position animée de la pastille, en unités d'onglet.
     val selection by animateFloatAsState(
@@ -202,53 +247,73 @@ private fun FloatingNavBar(
         label = "nav-bar-scale",
     )
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 12.dp)
-            .graphicsLayer {
-                scaleX = barScale
-                scaleY = barScale
-            }
-            .shadow(
-                elevation = 16.dp,
-                shape = CircleShape,
-                ambientColor = scheme.primary.copy(alpha = 0.22f),
-                spotColor = scheme.primary.copy(alpha = 0.26f),
-            )
-            .clip(CircleShape)
-            .background(scheme.surfaceContainerHigh)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
-        val tabWidth = maxWidth / tabs.size
-
-        // Pastille unique, peinte SOUS les onglets : elle glisse latéralement.
-        Box(
-            Modifier
-                .offset(x = tabWidth * selection)
-                .width(tabWidth)
-                .height(NavBarHeight)
-                .clip(CircleShape)
-                .background(scheme.primary),
-        )
-
-        Row(
-            Modifier.fillMaxWidth().height(NavBarHeight),
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEach { item ->
-                NavTab(
-                    item = item,
-                    selected = item == section,
-                    onClick = { onSelect(item) },
-                    modifier = Modifier.weight(1f),
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                // 52 dp d'onglets + 6 dp de marge intérieure en haut et en bas.
+                .height(NavBarHeight + 12.dp)
+                .graphicsLayer {
+                    scaleX = barScale
+                    scaleY = barScale
+                }
+                .onGloballyPositioned { pillOrigin = it.positionInRoot() }
+                .shadow(
+                    elevation = 16.dp,
+                    shape = CircleShape,
+                    ambientColor = scheme.primary.copy(alpha = 0.22f),
+                    spotColor = scheme.primary.copy(alpha = 0.26f),
                 )
+                .clip(CircleShape),
+        ) {
+            if (liquidGlass && backdrop != null) {
+                // Verre liquide : le contenu enregistré sous la barre est relu
+                // à travers la lentille AGSL (ou flouté sur Android 12).
+                LiquidGlassBackdrop(
+                    backdrop = backdrop,
+                    originInRoot = pillOrigin,
+                    modifier = Modifier.matchParentSize(),
+                )
+            } else {
+                Box(Modifier.matchParentSize().background(scheme.surfaceContainerHigh))
+            }
+
+            val tabWidth = (maxWidth - 12.dp) / tabs.size
+            Box(Modifier.fillMaxSize().padding(6.dp)) {
+                // Pastille unique, peinte SOUS les onglets : elle glisse latéralement.
+                Box(
+                    Modifier
+                        .offset(x = tabWidth * selection)
+                        .width(tabWidth)
+                        .height(NavBarHeight)
+                        .clip(CircleShape)
+                        .background(scheme.primary),
+                )
+
+                Row(
+                    Modifier.fillMaxWidth().height(NavBarHeight),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tabs.forEach { item ->
+                        NavTab(
+                            item = item,
+                            selected = item == section,
+                            onClick = { onSelect(item) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
     }
 }
+
 
 @Composable
 private fun NavTab(

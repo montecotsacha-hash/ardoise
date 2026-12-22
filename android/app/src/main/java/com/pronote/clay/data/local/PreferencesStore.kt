@@ -18,6 +18,7 @@ class PreferencesStore(context: Context) {
         darkTheme = if (prefs.contains("darkTheme")) prefs.getBoolean("darkTheme", false) else null,
         dynamicColor = prefs.getBoolean("dynamicColor", true),
         biometricLock = prefs.getBoolean("biometricLock", false),
+        liquidGlass = prefs.getBoolean("liquidGlass", false),
         displayName = prefs.getString("displayName", null)?.takeIf { it.isNotBlank() },
         homeBlocks = prefs.getString("homeBlocks", null)
             ?.split(",")
@@ -33,6 +34,7 @@ class PreferencesStore(context: Context) {
             .putBoolean("notifyAverageChange", preferences.notifyAverageChange)
             .putBoolean("dynamicColor", preferences.dynamicColor)
             .putBoolean("biometricLock", preferences.biometricLock)
+            .putBoolean("liquidGlass", preferences.liquidGlass)
             .putString("displayName", preferences.displayName?.takeIf { it.isNotBlank() })
             .putString("homeBlocks", preferences.homeBlocks.joinToString(","))
             .apply {
