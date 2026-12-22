@@ -1,15 +1,15 @@
 {
-  "version": "2.3.0",
-  "codename": "Sceau",
-  "versionCode": 47,
-  "bundle": "index-WYWkDoWZ.js",
+  "version": "2.3.1",
+  "codename": "Drisse",
+  "versionCode": 48,
+  "bundle": "index-BkIjmW0T.js",
   "assetCount": 11,
-  "assetsSha256": "cd2632a35767870b02a1c2c2e53a3d3d11772c9ee357a601da6d92a850d74cd5",
+  "assetsSha256": "62a54ebe9f054662bf00f8e54961cc293e7d91916c3f9f273d465de1031e02ad",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.0",
-    "versionCode": 47,
+    "versionName": "2.3.1",
+    "versionCode": 48,
     "size": 13356888,
-    "sha256": "6a4ea05597447991f61a3c5e4508de88dc412b937bec8dd363a26b3e7cb819f2"
+    "sha256": "b4caed058845ac5fbc4c831f5f7922f22dfc91f5454989745add123377a22feb"
   }
 }
