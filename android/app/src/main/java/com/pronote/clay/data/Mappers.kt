@@ -54,6 +54,8 @@ object Mappers {
         date = dto.date ?: "",
         comment = dto.commentaire?.trim()?.takeUnless { it.isEmpty() },
         countsTowardAverage = !dto.nonSignificatif,
+        isBonus = dto.estBonus,
+        isOptional = dto.estFacultatif && !dto.estBonus,
     )
 
     fun mapSubjectAverage(dto: PronoteSubjectAverageDto): SubjectAverage = SubjectAverage(

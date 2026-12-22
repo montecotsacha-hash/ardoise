@@ -1,6 +1,9 @@
 package com.pronote.clay
 
 import android.app.Application
+import android.app.WallpaperManager
+import android.os.Handler
+import android.os.Looper
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -32,6 +35,9 @@ class PronoteApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    /** Écoute les couleurs du fond d'écran tant que le processus vit. */
+    private var wallpaperColorsListener: WallpaperManager.OnColorsChangedListener? = null
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
@@ -39,6 +45,24 @@ class PronoteApp : Application() {
         LocalNotifications.ensureChannel(this)
         schedulePeriodicSync()
         scheduleStartupSync()
+        watchWallpaperColors()
+    }
+
+    /**
+     * Un widget est une bitmap : quand le fond d'écran change, rien ne le
+     * redessine avant la mise à jour périodique (30 min) ou l'ouverture de
+     * l'app. Ce receveur du processus rend les widgets Material You immédiats
+     * dès qu'Android signale de nouvelles couleurs.
+     */
+    private fun watchWallpaperColors() {
+        runCatching {
+            val listener = WallpaperManager.OnColorsChangedListener { _, _ ->
+                if (container.preferences.load().dynamicColor) container.refreshWidgets()
+            }
+            WallpaperManager.getInstance(this)
+                .addOnColorsChangedListener(listener, Handler(Looper.getMainLooper()))
+            wallpaperColorsListener = listener
+        }
     }
 
     private val syncConstraints: Constraints

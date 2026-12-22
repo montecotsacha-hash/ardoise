@@ -191,6 +191,8 @@ class LocalDataSource(context: Context) {
                     put("date", grade.date)
                     put("comment", grade.comment)
                     put("counts", grade.countsTowardAverage)
+                    if (grade.isBonus) put("bonus", true)
+                    if (grade.isOptional) put("optional", true)
                 })
             }
         })
@@ -262,6 +264,8 @@ class LocalDataSource(context: Context) {
                     date = o.optString("date"),
                     comment = o.optString("comment").takeIf { it.isNotBlank() && it != "null" },
                     countsTowardAverage = o.optBoolean("counts", true),
+                    isBonus = o.optBoolean("bonus", false),
+                    isOptional = o.optBoolean("optional", false),
                 )
             },
             subjectAverages = (0 until averagesJson.length()).map { i ->

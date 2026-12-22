@@ -40,6 +40,10 @@ data class PronoteGradeDto(
     val commentaire: String? = null,
     /** Pronote marks some grades as "non significatif". */
     val nonSignificatif: Boolean = false,
+    /** Devoir bonus : seuls les points au-dessus de 10 comptent. */
+    val estBonus: Boolean = false,
+    /** Devoir facultatif : ne compte que s'il améliore la moyenne. */
+    val estFacultatif: Boolean = false,
 )
 
 data class PronoteSubjectAverageDto(

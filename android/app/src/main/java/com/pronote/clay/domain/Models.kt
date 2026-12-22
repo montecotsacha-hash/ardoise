@@ -35,6 +35,10 @@ data class Grade(
     val comment: String? = null,
     /** false for grades the teacher marked "non significatif". */
     val countsTowardAverage: Boolean = true,
+    /** Devoir bonus : seuls les points au-dessus de 10 comptent. */
+    val isBonus: Boolean = false,
+    /** Devoir facultatif : ne compte que s'il améliore la moyenne. */
+    val isOptional: Boolean = false,
 )
 
 /** Where an average came from — never blur the two. */

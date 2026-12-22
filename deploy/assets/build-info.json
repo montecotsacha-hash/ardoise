@@ -1,15 +1,15 @@
 {
-  "version": "2.2.0",
-  "codename": "Gréement",
-  "versionCode": 45,
-  "bundle": "index-B5xVcL6b.js",
+  "version": "2.2.1",
+  "codename": "Tillac",
+  "versionCode": 46,
+  "bundle": "index-BPZ_93fy.js",
   "assetCount": 11,
-  "assetsSha256": "85e7c87ee5fd9d2f85a462d7412f24f50fd03c52fdc7d4d061113df723306e48",
+  "assetsSha256": "c8f22fbf4a251dd6f6826b76b15ec55b37453b43617df7d60e27a1a1c520a418",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.2.0",
-    "versionCode": 45,
-    "size": 13356884,
-    "sha256": "001980bf8b2b37c48b914495f3d440fb331a4e9d991845bd10f7d10da2823c6a"
+    "versionName": "2.2.1",
+    "versionCode": 46,
+    "size": 13356888,
+    "sha256": "811bcb00088f4beda0ab4f5b999ceed1fb73c9874d329e6faa78492a1624eca0"
   }
 }

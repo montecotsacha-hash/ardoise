@@ -147,27 +147,30 @@ object LocalNotifications {
      * [event] est l'identité de ce qui est annoncé — contenu d'une note, ou
      * valeur et trimestre d'une moyenne — et non le texte affiché. `null`
      * désactive le refus : c'est le cas du test manuel.
+     *
+     * Renvoie vrai seulement si la notification est réellement partie : les
+     * appelants ne retiennent un événement qu'après un envoi vrai.
      */
-    fun notify(context: Context, title: String, body: String, event: String? = null) {
+    fun notify(context: Context, title: String, body: String, event: String? = null): Boolean {
         val now = System.currentTimeMillis()
         // Deux notes différentes s'écrivent parfois pareil (« 12/20 en maths ») :
         // comparer le texte les étouffait. Comparer l'événement les distingue,
         // et aucune fenêtre de temps ne bloque plus une vraie alerte.
         if (event != null && alreadyAnnounced(context, event)) {
             record(context, NotificationPosting(now, title, body, posted = false))
-            return
+            return false
         }
         // La vérification vit ICI et pas seulement dans le helper : c'est la
         // seule forme que lint reconnaît, et elle reste vraie à l'exécution.
         recordAttempt(context, delivered = canNotify(context) && enabled(context))
-        if (!canNotify(context)) return
+        if (!canNotify(context)) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            return false
         }
         ensureChannel(context)
 
@@ -199,7 +202,7 @@ object LocalNotifications {
         // notification partirait dans le vide, on l'enregistre comme bloquée.
         if (channelBlocked(context)) {
             recordAttempt(context, delivered = false)
-            return
+            return false
         }
 
         val posted = runCatching {
@@ -208,6 +211,7 @@ object LocalNotifications {
         recordAttempt(context, delivered = posted)
         if (posted && event != null) rememberAnnounced(context, event)
         record(context, NotificationPosting(now, title, body, posted))
+        return posted
     }
 
     /** Les dernières notifications tentées, la plus récente d'abord. */

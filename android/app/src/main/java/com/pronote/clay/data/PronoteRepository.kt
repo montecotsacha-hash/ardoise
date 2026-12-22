@@ -410,11 +410,11 @@ class PronoteRepositoryImpl(
      */
     fun toSnapshot(payload: PronoteRawPayload, previous: SchoolSnapshot? = null): SchoolSnapshot {
         val student = Mappers.mapStudent(payload.student)
-        val subjects = payload.subjects.mapIndexed { index, dto -> Mappers.mapSubject(dto, index) }
+        val mappedSubjects = payload.subjects.mapIndexed { index, dto -> Mappers.mapSubject(dto, index) }
 
         // Grade DTOs reference subjects by connector id: remap onto domain ids.
         val idMap = payload.subjects.mapIndexed { index, dto ->
-            (dto.id ?: "subject-$index") to subjects[index].id
+            (dto.id ?: "subject-$index") to mappedSubjects[index].id
         }.toMap()
 
         val grades = payload.grades.mapIndexed { index, dto ->
@@ -422,17 +422,39 @@ class PronoteRepositoryImpl(
             grade.copy(subjectId = idMap[dto.matiere] ?: grade.subjectId)
         }
 
+        // Toutes les matières n'exposent pas leur coefficient Pronote. Sans
+        // poids, `generalAverageFromSubjects` les comptait toutes à 1 et la
+        // moyenne reconstruite n'était pas celle du bulletin. À défaut, le
+        // poids d'une matière est la somme des coefficients de ses notes
+        // comptées, qui mesure la place qu'elle prend dans la moyenne.
+        val gradeWeights = grades
+            .filter { it.countsTowardAverage && it.subjectId.isNotBlank() }
+            .groupBy { it.subjectId }
+            .mapValues { (_, scoped) -> scoped.sumOf { it.coefficient.coerceAtLeast(0.0) } }
+        val subjects = mappedSubjects.mapIndexed { index, subject ->
+            val explicit = payload.subjects[index].coefficient?.takeIf { it > 0.0 && !it.isNaN() }
+            subject.copy(
+                coefficient = explicit
+                    ?: gradeWeights[subject.id]?.takeIf { it > 0.0 }
+                    ?: 1.0,
+            )
+        }
+
         val remoteAverages = payload.subjectAverages.map { dto ->
             val mapped = Mappers.mapSubjectAverage(dto)
             mapped.copy(subjectId = idMap[dto.matiere] ?: mapped.subjectId)
         }
 
-        val subjectAverages = subjects.map { subject ->
+        // Une matière sans note ni moyenne officielle n'a pas de moyenne :
+        // l'inscrire à 0,00 la faisait afficher « 0,00 » et peser dans les
+        // moyennes recalculées.
+        val subjectAverages = subjects.mapNotNull { subject ->
             val remote = remoteAverages.find { it.subjectId == subject.id }
             val computed = AverageCalculator.subjectAverage(subject, grades)
+            val value = remote?.value ?: computed ?: return@mapNotNull null
             SubjectAverage(
                 subjectId = subject.id,
-                value = remote?.value ?: computed ?: 0.0,
+                value = value,
                 period = remote?.period ?: payload.period,
                 source = if (remote != null) AverageSource.OFFICIAL else AverageSource.CALCULATED,
             )
@@ -442,7 +464,10 @@ class PronoteRepositoryImpl(
             official = payload.generalAverage,
             subjects = subjects,
             grades = grades,
-            subjectAverages = remoteAverages,
+            // Toutes les moyennes de matières, pas seulement celles que Pronote
+            // a renvoyées : une matière notée sans moyenne officielle (ou une
+            // moyenne générale cachée/figée) doit compter dans le calcul local.
+            subjectAverages = subjectAverages,
             // La comparaison se fait avec la dernière valeur OFFICIELLE, jamais
             // avec une estimation : c'était la cause de l'aller-retour de la
             // moyenne affichée à chaque synchro.

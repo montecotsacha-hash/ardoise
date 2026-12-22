@@ -32,11 +32,53 @@ object AverageCalculator {
         return round2(weighted / totalWeight)
     }
 
-    /** Average of one subject, ignoring grades the teacher marked non significant. */
-    fun subjectAverage(subject: Subject, grades: List<Grade>): Double? {
-        val scoped = significantGrades(grades).filter { it.subjectId == subject.id }
+    /**
+     * Moyenne d'une matière, en suivant les règles de Pronote :
+     * - les notes « non significatif » sont ignorées ;
+     * - un devoir bonus n'entre pas au dénominateur : seuls ses points
+     *   au-dessus de 10 s'ajoutent ;
+     * - un devoir facultatif n'est pris en compte que s'il améliore la
+     *   moyenne, les facultatives étant essayées de la meilleure à la moins
+     *   bonne.
+     */
+    fun subjectAverage(subject: Subject, grades: List<Grade>): Double? =
+        subjectAverageFor(subject.id, grades)
+
+    private fun subjectAverageFor(subjectId: String, grades: List<Grade>): Double? {
+        val scoped = significantGrades(grades).filter { it.subjectId == subjectId }
         if (scoped.isEmpty()) return null
-        return weightedMean(scoped.map { normalizeGrade(it) to it.coefficient })
+        val bonus = scoped.filter { it.isBonus }
+        val optional = scoped.filter { !it.isBonus && it.isOptional }
+            .sortedByDescending { normalizeGrade(it) }
+        val regular = scoped.filter { !it.isBonus && !it.isOptional }
+
+        // Sans note ordinaire (uniquement des facultatives), celles-ci se
+        // comptent normalement : il n'y a aucune moyenne à améliorer.
+        if (regular.isEmpty()) {
+            return weightedMean(optional.map { normalizeGrade(it) to it.coefficient })
+        }
+
+        var weight = regular.sumOf { maxOf(it.coefficient, 0.0001) }
+        var total = regular.sumOf { normalizeGrade(it) * maxOf(it.coefficient, 0.0001) }
+        // Bonus : points au-dessus de 10 seulement, sans poids au diviseur.
+        bonus.forEach { grade ->
+            val aboveTen = (normalizeGrade(grade) - 10.0).coerceAtLeast(0.0)
+            total += aboveTen * maxOf(grade.coefficient, 0.0001)
+        }
+        var current = total / weight
+        // Facultatives : la moyenne ne doit jamais baisser.
+        for (grade in optional) {
+            val c = maxOf(grade.coefficient, 0.0001)
+            val candidate = (total + normalizeGrade(grade) * c) / (weight + c)
+            if (candidate > current + 1e-9) {
+                total += normalizeGrade(grade) * c
+                weight += c
+                current = candidate
+            } else {
+                break
+            }
+        }
+        return round2(total / weight)
     }
 
     /** General average rebuilt from the subject averages, weighted by subject coefficient. */
@@ -55,6 +97,21 @@ object AverageCalculator {
     /** Last-resort fallback: every significant grade. */
     fun generalAverageFromGrades(grades: List<Grade>): Double? =
         weightedMean(significantGrades(grades).map { normalizeGrade(it) to it.coefficient })
+
+    /**
+     * Moyenne des notes comptées avant la date de la dernière note (toutes
+     * les notes de cette même date sont considérées comme la dernière
+     * arrivée). Sert à la variation « depuis la dernière note » : l'ancien
+     * calcul comparait la moyenne au premier point du mois, pas à la note.
+     */
+    fun averageBeforeLatestGrade(grades: List<Grade>): Double? {
+        val dated = significantGrades(grades).filter { it.date.isNotBlank() }
+        if (dated.isEmpty()) return null
+        val latestDate = dated.maxOf { it.date }
+        val before = dated.filter { it.date < latestDate }
+        if (before.isEmpty()) return null
+        return generalAverageFromGrades(before)
+    }
 
     /**
      * Computes the general average.

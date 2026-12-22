@@ -103,6 +103,29 @@ class UseCasesTest {
     }
 
     @Test
+    fun `la variation part de la moyenne d'avant la derniere note`() {
+        // 10 en janvier, 20 en février : la moyenne passe de 10 à 15, donc
+        // +5,0 — et non 0 comme avec l'ancien point d'historique du mois.
+        val summary = CalculateGeneralAverageUseCase().execute(
+            snapshot(
+                grades = listOf(
+                    grade("a", value = 10.0, date = "2026-01-10"),
+                    grade("b", value = 20.0, date = "2026-02-10"),
+                ),
+                general = GeneralAverage(15.0, "T2", AverageSource.CALCULATED, 0L),
+                history = listOf(
+                    HistoryPoint("2026-01-10", 10.0),
+                    HistoryPoint("2026-02-10", 15.0),
+                    HistoryPoint("2026-02-10", 15.0),
+                ),
+            ),
+        )
+
+        assertEquals(5.0, summary!!.delta!!, 0.001)
+        assertEquals("+5,0", summary.deltaDisplay)
+    }
+
+    @Test
     fun `builds the average summary with its display and month delta`() {
         val summary = CalculateGeneralAverageUseCase().execute(
             snapshot(

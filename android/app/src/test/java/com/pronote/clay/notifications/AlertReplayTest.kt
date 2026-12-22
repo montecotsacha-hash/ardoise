@@ -102,12 +102,13 @@ class AlertReplayTest {
                     event = LocalNotifications.gradeEvent(account, unseenGrade),
                 )
             } else if (averageAlert != null) {
-                LocalNotifications.notify(
+                val posted = LocalNotifications.notify(
                     app,
                     "Ta moyenne a changé",
                     averageAlert.body,
                     event = averageAlert.event,
                 )
+                if (posted) averages.markAnnounced(averageAlert)
             }
         }
 
@@ -138,7 +139,9 @@ class AlertReplayTest {
 
         assertTrue(unseen.isNotEmpty())
         assertTrue(alert != null)
-        LocalNotifications.notify(app, "Ta moyenne a changé", alert!!.body, alert.event)
+        val posted = LocalNotifications.notify(app, "Ta moyenne a changé", alert!!.body, alert.event)
+        assertTrue(posted)
+        averages.markAnnounced(alert)
 
         assertEquals(1, LocalNotifications.journal(app).count { it.posted })
     }

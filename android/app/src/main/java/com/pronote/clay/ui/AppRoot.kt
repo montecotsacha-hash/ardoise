@@ -46,12 +46,14 @@ fun AppRoot(viewModel: HomeViewModel) {
     LaunchedEffect(event) {
         when (val current = event) {
             is HomeEvent.Notify -> {
-                LocalNotifications.notify(
+                val posted = LocalNotifications.notify(
                     context,
                     current.notification.title,
                     current.notification.body,
                     event = current.notification.event,
                 )
+                // La valeur d'une moyenne n'est retenue qu'après un envoi vrai.
+                if (posted) current.notification.average?.let { viewModel.confirmAverageAlert(it) }
                 viewModel.consumeEvent()
             }
             is HomeEvent.Message -> {

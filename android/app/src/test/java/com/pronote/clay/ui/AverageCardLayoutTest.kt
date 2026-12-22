@@ -93,6 +93,33 @@ class AverageCardLayoutTest {
     }
 
     @Test
+    fun `le nombre affiche exactement la moyenne une fois l'animation finie`() {
+        // 13,615 arrondit à 13,62 en Double ; passé par un Float, il donnerait
+        // 13,61. La carte doit afficher la valeur exacte du modèle, pas le
+        // résultat du compteur.
+        val precise = AverageSummary(
+            value = 13.615,
+            source = AverageSource.OFFICIAL,
+            display = com.pronote.clay.core.AverageCalculator.formatAverage(13.615),
+            delta = null,
+            deltaDisplay = null,
+        )
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            AppTheme {
+                Box(Modifier.width(360.dp).padding(horizontal = 20.dp)) {
+                    AverageCard(average = precise)
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(1_500)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("13,62", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("13,61", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `le simulateur de note s'ouvre sur la carte`() {
         render(fontScale = 1f)
         composeRule.onNodeWithText("Et si…").performClick()

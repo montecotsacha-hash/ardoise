@@ -43,6 +43,17 @@ class AverageAlertsTest {
         newGrades: List<Grade> = emptyList(),
     ): String? = runBlocking { takeAlert(account, snapshot, newGrades)?.body }
 
+    /** Le chemin réel : l'alerte décidée part, puis elle est retenue. */
+    private fun AverageAlerts.send(
+        account: String,
+        snapshot: SchoolSnapshot?,
+        newGrades: List<Grade> = emptyList(),
+    ): String? = runBlocking {
+        val alert = takeAlert(account, snapshot, newGrades) ?: return@runBlocking null
+        markAnnounced(alert)
+        alert.body
+    }
+
     private fun grade(id: String = "g1", value: Double = 12.0) = Grade(
         id = id,
         subjectId = "s1",
@@ -289,15 +300,60 @@ class AverageAlertsTest {
         val account = "compte-oscillation"
         val note = grade()
 
-        assertNull(alerts().take(account, snapshot(15.60), listOf(note)))
-        assertNotNull(alerts().take(account, snapshot(15.70), listOf(note)))
-        assertNotNull(alerts().take(account, snapshot(15.60), listOf(note)))
-        assertNull(alerts().take(account, snapshot(15.70), listOf(note)))
-        assertNull(alerts().take(account, snapshot(15.60), listOf(note)))
+        // La première valeur annoncée EST partie : sans envoi, elle ne compterait pas.
+        assertNull(alerts().send(account, snapshot(15.60), listOf(note)))
+        assertNotNull(alerts().send(account, snapshot(15.70), listOf(note)))
+        assertNotNull(alerts().send(account, snapshot(15.60), listOf(note)))
+        assertNull(alerts().send(account, snapshot(15.70), listOf(note)))
+        assertNull(alerts().send(account, snapshot(15.60), listOf(note)))
 
         assertEquals(
             AverageAlerts.ALREADY_ANNOUNCED,
             alerts().decisions(account).first().outcome,
+        )
+    }
+
+    /**
+     * Une alerte décidée mais jamais envoyée — une note a pris sa place dans le
+     * worker — ne doit pas enterrer cette valeur : quand la moyenne y revient
+     * avec une vraie note, elle doit sonner.
+     */
+    @Test
+    fun `une valeur décidée sans envoi peut encore sonner`() {
+        val account = "compte-envoi-reel"
+        val alerts = alerts()
+        val base = grade("g1", 14.0)
+        val second = grade("g2", 12.0)
+        val third = grade("g3", 16.0)
+        val fourth = grade("g4", 9.0)
+
+        // Référence à 15,60, aucune note nouvelle : rien à annoncer.
+        assertNull(alerts.take(account, snapshot(15.60, grades = listOf(base))))
+
+        // Note neuve, moyenne à 15,00 : une alerte est décidée… mais c'est
+        // l'alerte de note qui part. Aucun envoi, donc aucune mémoire.
+        val decided = runBlocking {
+            alerts.takeAlert(
+                account,
+                snapshot(15.00, grades = listOf(base, second)),
+                listOf(second),
+            )
+        }
+        assertNotNull(decided)
+
+        // La moyenne remonte et une vraie note arrive : cette fois l'alerte part.
+        assertNotNull(
+            alerts.send(account, snapshot(15.60, grades = listOf(base, second, third)), listOf(third)),
+        )
+
+        // Retour à 15,00 avec une note neuve : la valeur n'a jamais été dite,
+        // elle doit sonner au lieu d'être étouffée comme « déjà annoncée ».
+        assertNotNull(
+            alerts.take(
+                account,
+                snapshot(15.00, grades = listOf(base, second, third, fourth)),
+                listOf(fourth),
+            ),
         )
     }
 

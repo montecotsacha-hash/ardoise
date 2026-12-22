@@ -60,8 +60,19 @@ class AverageAlerts(private val context: Context) {
         val posted: Boolean get() = outcome == ANNOUNCED
     }
 
-    /** Corps de l'alerte et son événement : la valeur et le trimestre annoncés. */
-    data class AverageAlert(val body: String, val event: String)
+    /**
+     * Alerte décidée : la valeur, son trimestre, le corps et l'événement.
+     *
+     * La valeur ne sert qu'à la mémoire des annonces, écrite quand l'envoi a
+     * réellement eu lieu ([markAnnounced]) — jamais au moment de la décision.
+     */
+    data class AverageAlert(
+        val accountId: String,
+        val value: Double,
+        val period: String,
+        val body: String,
+        val event: String,
+    )
 
     /**
      * Corps de l'alerte à poster, ou null quand il n'y a rien de neuf à dire.
@@ -112,8 +123,10 @@ class AverageAlerts(private val context: Context) {
         record(accountId, decision(average, baseline, newGrades.size, conclusion))
         if (conclusion != null || officialValue == null || baseline == null) return null
 
-        rememberAnnounced(accountId, officialValue.value, officialValue.period)
         return AverageAlert(
+            accountId = accountId,
+            value = officialValue.value,
+            period = officialValue.period,
             body = LocalNotifications.averageChangeNotification(
                 officialValue.value,
                 baseline.value,
@@ -124,6 +137,18 @@ class AverageAlerts(private val context: Context) {
                 officialValue.period,
             ),
         )
+    }
+
+    /**
+     * Retient la valeur comme annoncée. À appeler UNIQUEMENT quand l'envoi a
+     * réellement eu lieu.
+     *
+     * Une valeur retenue sans envoi — parce qu'une alerte de note a pris sa
+     * place, ou que les notifications sont coupées — passait ensuite pour
+     * « déjà annoncée » : la vraie annonce de cette moyenne était étouffée.
+     */
+    suspend fun markAnnounced(alert: AverageAlert) {
+        rememberAnnounced(alert.accountId, alert.value, alert.period)
     }
 
     fun baseline(accountId: String): Baseline? {

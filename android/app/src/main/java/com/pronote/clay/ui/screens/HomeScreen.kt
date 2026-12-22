@@ -972,12 +972,22 @@ internal fun AverageCard(
     onPeriodClick: (() -> Unit)? = null,
 ) {
     val animated = remember { Animatable(0f) }
+    val target = average.value.toFloat()
 
     LaunchedEffect(average.value) {
         animated.animateTo(
-            targetValue = average.value.toFloat(),
+            targetValue = target,
             animationSpec = tween(durationMillis = 760, easing = FastOutSlowInEasing),
         )
+    }
+
+    // Pendant le comptage, la valeur passe par un Float et peut perdre un
+    // centième ; une fois l'animation finie, on affiche le texte exact calculé
+    // en Double pour que la carte ne diverge jamais de la moyenne officielle.
+    val shownAverage = if (animated.value == target) {
+        average.display
+    } else {
+        AverageCalculator.formatAverage(animated.value.toDouble())
     }
 
     // Carte héro : un aplat de couleur primaire porte la moyenne. Pas de
@@ -1038,7 +1048,7 @@ internal fun AverageCard(
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         AverageValueText(
-                            text = AverageCalculator.formatAverage(animated.value.toDouble()),
+                            text = shownAverage,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         Text(

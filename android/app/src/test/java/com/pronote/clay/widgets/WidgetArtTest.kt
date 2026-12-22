@@ -169,6 +169,52 @@ class WidgetArtTest {
     }
 
     @Test
+    fun `la palette dynamique Android 14 lit les roles systeme`() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val dynamic = WidgetArt.paletteFor(context, dark = false, dynamic = true)
+        val clay = WidgetArt.paletteFor(context, dark = false, dynamic = false)
+
+        // Sur Android 14+, system_accent1_* n'est plus la palette du fond
+        // d'écran : la palette doit venir des rôles sémantiques system_*.
+        assertTrue(
+            "la palette dynamique doit différer de la palette Clay",
+            dynamic.accent != clay.accent ||
+                dynamic.top != clay.top ||
+                dynamic.text != clay.text,
+        )
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun `la palette dynamique Android 12-13 lit les palettes tonales`() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val dynamic = WidgetArt.paletteFor(context, dark = false, dynamic = true)
+        val clay = WidgetArt.paletteFor(context, dark = false, dynamic = false)
+
+        assertTrue(
+            "la palette dynamique doit différer de la palette Clay",
+            dynamic.accent != clay.accent || dynamic.top != clay.top,
+        )
+    }
+
+    @Test
+    fun `le widget derniere note peint la note meme sur une carte basse`() {
+        val bitmap = WidgetArt.render(
+            kind = WidgetKind.GRADE,
+            widthPx = 360,
+            heightPx = 140,
+            density = 2f,
+            dark = false,
+            snapshot = snapshot(),
+            average = average,
+        )
+
+        assertEquals(255, Color.alpha(bitmap.getPixel(180, 70)))
+        // L'encre du grand nombre reste dans la carte au lieu d'être rognée.
+        assertTrue(countNear(bitmap, 0xFF2A2240.toInt(), 90) > 10)
+    }
+
+    @Test
     fun `an empty state still renders a clean card`() {
         for (kind in WidgetKind.entries) {
             val bitmap = render(kind, withData = false)

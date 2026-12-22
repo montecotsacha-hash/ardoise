@@ -662,9 +662,19 @@ class HomeViewModel(
                     title = "Ta moyenne a changé",
                     body = averageAlert.body,
                     event = averageAlert.event,
+                    average = averageAlert,
                 ),
             )
         }
+    }
+
+    /**
+     * L'alerte de moyenne vient de partir pour de bon : sa valeur entre
+     * maintenant dans la mémoire des annonces. Sans cela, une alerte remplacée
+     * par celle d'une note était retenue sans avoir jamais sonné.
+     */
+    fun confirmAverageAlert(alert: AverageAlerts.AverageAlert) {
+        viewModelScope.launch { container.averageAlerts.markAnnounced(alert) }
     }
 
     fun consumeEvent() {

@@ -153,7 +153,15 @@ class CalculateGeneralAverageUseCase {
     fun execute(snapshot: SchoolSnapshot?): AverageSummary? {
         val average = snapshot?.generalAverage ?: return null
         val history = snapshot.history
-        val delta = if (history.size > 1) {
+        val counted = AverageCalculator.significantGrades(snapshot.grades)
+        // « Depuis la dernière note » : on compare à la moyenne d'avant les
+        // notes de la date la plus récente. Le point précédent de l'historique
+        // est le premier devoir du mois, pas la dernière note.
+        val delta = if (counted.isNotEmpty()) {
+            AverageCalculator.averageBeforeLatestGrade(counted)?.let {
+                AverageCalculator.round2(average.value - it)
+            }
+        } else if (history.size > 1) {
             AverageCalculator.round2(average.value - history[history.size - 2].value)
         } else null
 

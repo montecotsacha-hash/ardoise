@@ -370,7 +370,8 @@ object WidgetArt {
     private fun drawGrade(
         canvas: Canvas, c: RectF, d: Float, p: Palette, snapshot: SchoolSnapshot?,
     ) {
-        val latest = snapshot?.grades?.maxByOrNull { it.date }
+        // Même ordre que la liste de l'app : la note la plus récente d'abord.
+        val latest = snapshot?.grades?.sortedByDescending { it.date }?.firstOrNull()
         if (latest == null) {
             drawEmpty(canvas, c, d, p, "La prochaine note s'affichera ici")
             return
@@ -396,21 +397,30 @@ object WidgetArt {
             c.left + 14f * d, rowTop, name,
         )
 
+        // La note se taille dans la place qui reste entre l'en-tête et la date :
+        // dimensionnée sur toute la hauteur de la carte, elle débordait et
+        // était rognée sur un widget bas (la note semblait ne pas s'afficher).
+        val sub = bodyPaint(11f * d, p)
+        val dateLine = formatDate(latest.date)
+        val titleLine = latest.title.takeIf { it.isNotBlank() && it != "null" }
+        val showTitle = titleLine != null && c.height() > 150f * d
+        val footerHeight = height(sub) * (if (showTitle) 2.1f else 1f)
         val gradeTop = rowTop + height(name) + 4f * d
+        val valueRect = RectF(
+            c.left, gradeTop, c.right,
+            max(gradeTop, c.bottom - footerHeight - 2f * d),
+        )
         val value = AverageCalculator.trim(latest.value)
         val unit = "/" + AverageCalculator.trim(latest.maxValue)
         val (size, _) = sized(
-            c, d, value, unit, pill = null,
-            maxSizeDp = 44f, minSizeDp = 20f,
+            valueRect, d, value, unit, pill = null,
+            maxSizeDp = 44f, minSizeDp = 10f,
         )
         drawValue(canvas, c.left, gradeTop, value, unit, size, d, p, inkColor(p))
 
         // Date first — it is the one fact that never wraps — then the title.
-        val sub = bodyPaint(11f * d, p)
-        val dateLine = formatDate(latest.date)
-        val titleLine = latest.title.takeIf { it.isNotBlank() && it != "null" }
-        if (titleLine != null && c.height() > 150f * d) {
-            drawTextTop(canvas, fit(titleLine, sub, c.width()), c.left, c.bottom - height(sub) * 2.1f, sub)
+        if (showTitle) {
+            drawTextTop(canvas, fit(titleLine!!, sub, c.width()), c.left, c.bottom - height(sub) * 2.1f, sub)
             drawTextTop(canvas, fit(dateLine, sub, c.width()), c.left, c.bottom - height(sub) * 0.95f, sub)
         } else {
             drawTextTop(canvas, fit(dateLine, sub, c.width()), c.left, c.bottom - height(sub), sub)
@@ -599,8 +609,13 @@ object WidgetArt {
      * Palette adaptée au téléphone : couleurs Material You quand l'utilisateur
      * les a activées et qu'Android 12+ les fournit, palette Clay sinon.
      *
-     * Sans ça, les widgets gardaient le violet de l'app même quand le thème du
-     * téléphone (clair, sombre, couleur d'accent) changeait.
+     * Android 14+ n'expose plus la palette dynamique par `system_accent1_*` /
+     * `system_neutral1_*` (qui restent des gris/violets fixes) mais par des
+     * rôles sémantiques (`system_surface_*`, `system_primary_*`, `system_tertiary_*`,
+     * `system_error_*`, `system_on_surface_*`). Les lire est la seule façon de
+     * suivre réellement le fond d'écran ; Android 12–13 garde les palettes
+     * tonales, avec les rôles Material correspondants (accent1_600 en clair,
+     * accent1_200 en sombre…).
      */
     fun paletteFor(context: Context, dark: Boolean, dynamic: Boolean): Palette {
         val base = if (dark) Dark else Light
@@ -608,6 +623,50 @@ object WidgetArt {
 
         fun system(id: Int, fallback: Int): Int =
             runCatching { context.getColor(id) }.getOrDefault(fallback)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val text = system(
+                if (dark) android.R.color.system_on_surface_dark else android.R.color.system_on_surface_light,
+                base.text,
+            )
+            val muted = system(
+                if (dark) android.R.color.system_on_surface_variant_dark else android.R.color.system_on_surface_variant_light,
+                base.muted,
+            )
+            val outline = system(
+                if (dark) android.R.color.system_outline_variant_dark else android.R.color.system_outline_variant_light,
+                base.hairline,
+            )
+            return Palette(
+                top = system(
+                    if (dark) android.R.color.system_surface_container_low_dark else android.R.color.system_surface_container_low_light,
+                    base.top,
+                ),
+                bottom = system(
+                    if (dark) android.R.color.system_surface_dark else android.R.color.system_surface_container_light,
+                    base.bottom,
+                ),
+                text = text,
+                muted = muted,
+                accent = system(
+                    if (dark) android.R.color.system_primary_dark else android.R.color.system_primary_light,
+                    base.accent,
+                ),
+                positive = system(
+                    if (dark) android.R.color.system_tertiary_dark else android.R.color.system_tertiary_light,
+                    base.positive,
+                ),
+                negative = system(
+                    if (dark) android.R.color.system_error_dark else android.R.color.system_error_light,
+                    base.negative,
+                ),
+                sheenAlpha = if (dark) 0.10f else 0.55f,
+                hairline = withAlpha(outline, 0.8f),
+                divider = withAlpha(muted, 0.25f),
+                weak = withAlpha(muted, 0.55f),
+                lightCard = !dark,
+            )
+        }
 
         val text = system(
             if (dark) android.R.color.system_neutral1_50 else android.R.color.system_neutral1_900,
@@ -628,9 +687,18 @@ object WidgetArt {
             ),
             text = text,
             muted = muted,
-            accent = system(android.R.color.system_accent1_200, base.accent),
-            positive = system(android.R.color.system_accent3_300, base.positive),
-            negative = system(android.R.color.system_accent2_300, base.negative),
+            accent = system(
+                if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600,
+                base.accent,
+            ),
+            positive = system(
+                if (dark) android.R.color.system_accent3_300 else android.R.color.system_accent3_600,
+                base.positive,
+            ),
+            negative = system(
+                if (dark) android.R.color.system_accent2_300 else android.R.color.system_accent2_600,
+                base.negative,
+            ),
             sheenAlpha = if (dark) 0.10f else 0.55f,
             hairline = if (dark) 0x2EFFFFFF else 0x66000000,
             divider = withAlpha(muted, 0.25f),
@@ -831,9 +899,12 @@ object WidgetArt {
         return if (candidate.isEmpty()) ellipsis else candidate + ellipsis
     }
 
-    /** Big-number ink: dark on light cards, light on dark cards, always readable. */
-    private fun inkColor(p: Palette): Int =
-        if (p.lightCard) 0xFF2A2240.toInt() else 0xFFF0ECF9.toInt()
+    /**
+     * Encre du grand nombre : la couleur de texte de la palette, pour que le
+     * chiffre suive lui aussi le fond d'écran en Material You (et reste lisible
+     * en clair comme en sombre).
+     */
+    private fun inkColor(p: Palette): Int = p.text
 
     private fun accentFor(index: Int): Int = Accents[Math.floorMod(index, Accents.size)]
 

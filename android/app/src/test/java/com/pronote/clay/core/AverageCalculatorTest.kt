@@ -30,6 +30,8 @@ class AverageCalculatorTest {
         coef: Double = 1.0,
         counts: Boolean = true,
         date: String = "2026-01-10",
+        bonus: Boolean = false,
+        optional: Boolean = false,
     ) = Grade(
         id = id,
         subjectId = "maths",
@@ -39,6 +41,8 @@ class AverageCalculatorTest {
         coefficient = coef,
         date = date,
         countsTowardAverage = counts,
+        isBonus = bonus,
+        isOptional = optional,
     )
 
     @Test
@@ -56,6 +60,58 @@ class AverageCalculatorTest {
     fun `weights the subject mean by coefficient`() {
         val grades = listOf(grade("a", 10.0, coef = 1.0), grade("b", 20.0, coef = 3.0))
         assertEquals(17.5, AverageCalculator.subjectAverage(maths, grades)!!, 0.001)
+    }
+
+    @Test
+    fun `un devoir bonus n'ajoute que les points au-dessus de 10`() {
+        // (12 + 16 + 7) / 2 = 17,5 : les 7 points au-dessus de 10 de la note
+        // bonus 17 s'ajoutent sans compter au diviseur.
+        val grades = listOf(
+            grade("a", 12.0),
+            grade("b", 16.0),
+            grade("bonus", 17.0, bonus = true),
+        )
+        assertEquals(17.5, AverageCalculator.subjectAverage(maths, grades)!!, 0.001)
+    }
+
+    @Test
+    fun `un devoir bonus sous 10 ne change rien`() {
+        val grades = listOf(
+            grade("a", 12.0),
+            grade("b", 16.0),
+            grade("bonus", 8.0, bonus = true),
+        )
+        assertEquals(14.0, AverageCalculator.subjectAverage(maths, grades)!!, 0.001)
+    }
+
+    @Test
+    fun `les devoirs facultatifs ne comptent que s'ils ameliorent la moyenne`() {
+        // Base (16 + 18) / 2 = 17. La meilleure facultative (20) fait monter
+        // à 18 ; la suivante (17) ferait baisser à 17,75 : elle est ignorée.
+        val grades = listOf(
+            grade("a", 16.0),
+            grade("b", 18.0),
+            grade("f1", 20.0, optional = true),
+            grade("f2", 17.0, optional = true),
+        )
+        assertEquals(18.0, AverageCalculator.subjectAverage(maths, grades)!!, 0.001)
+
+        // Une facultative plus basse que la moyenne ne compte pas.
+        val lower = listOf(
+            grade("a", 12.0),
+            grade("b", 14.0),
+            grade("f", 10.0, optional = true),
+        )
+        assertEquals(13.0, AverageCalculator.subjectAverage(maths, lower)!!, 0.001)
+    }
+
+    @Test
+    fun `une matiere avec uniquement des facultatives les compte normalement`() {
+        val grades = listOf(
+            grade("f1", 15.0, optional = true),
+            grade("f2", 11.0, optional = true),
+        )
+        assertEquals(13.0, AverageCalculator.subjectAverage(maths, grades)!!, 0.001)
     }
 
     @Test
@@ -87,6 +143,19 @@ class AverageCalculatorTest {
         assertNull(AverageCalculator.simulatedAverage(12.0, 10.0, 18.0, coefficient = 0.0))
         assertNull(AverageCalculator.simulatedAverage(12.0, 10.0, 25.0))
         assertNull(AverageCalculator.simulatedAverage(12.0, 10.0, -1.0))
+    }
+
+    @Test
+    fun `la moyenne avant la derniere note ignore les notes de sa date`() {
+        val grades = listOf(
+            grade("a", 10.0, date = "2026-01-10"),
+            grade("b", 20.0, date = "2026-02-10"),
+            grade("c", 20.0, date = "2026-02-10"),
+        )
+        // Les deux notes du 10 février sont la dernière arrivée : avant elles,
+        // la moyenne valait 10.
+        assertEquals(10.0, AverageCalculator.averageBeforeLatestGrade(grades)!!, 0.001)
+        assertNull(AverageCalculator.averageBeforeLatestGrade(listOf(grade("a", 10.0))))
     }
 
     @Test

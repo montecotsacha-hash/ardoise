@@ -605,69 +605,13 @@ internal class PronoteSession private constructor(
                 .put("data", JSONObject().put("Periode", JSONObject().put("N", active.id).put("L", active.name))),
         ).contentData()
 
-        val subjects = LinkedHashMap<String, PronoteSubjectDto>()
-        val grades = mutableListOf<PronoteGradeDto>()
-        response.optJSONObject("listeDevoirs")?.optJSONArray("V")?.let { list ->
-            for (i in 0 until list.length()) {
-                val devoir = list.optJSONObject(i) ?: continue
-                val service = devoir.optJSONObject("service")?.optJSONObject("V") ?: continue
-                val subjectId = service.optString("N").ifEmpty { service.optString("L") }
-                val subjectName = service.optString("L")
-                subjects.getOrPut(subjectId) {
-                    PronoteSubjectDto(
-                        id = subjectId,
-                        nom = subjectName,
-                        nomCourt = subjectName.take(3).uppercase(),
-                    )
-                }
-                val notePair = decodeGradeValue(devoir.optJSONObject("note")?.optString("V").orEmpty())
-                val bareme = devoir.optJSONObject("bareme")?.optString("V")
-                    ?.replace(',', '.')?.toDoubleOrNull() ?: 20.0
-                grades.add(
-                    PronoteGradeDto(
-                        id = devoir.optString("N"),
-                        matiere = subjectId,
-                        intitule = devoir.optString("commentaire").ifEmpty { subjectName },
-                        note = notePair.first,
-                        bareme = bareme,
-                        coefficient = devoir.optDouble("coefficient", 1.0),
-                        date = decodePronoteDate(devoir.optJSONObject("date")?.optString("V").orEmpty()),
-                        commentaire = devoir.optString("commentaire").takeIf { it.isNotEmpty() },
-                        nonSignificatif = notePair.second,
-                    ),
-                )
-            }
-        }
-
-        val averages = mutableListOf<PronoteSubjectAverageDto>()
-        response.optJSONObject("listeServices")?.optJSONArray("V")?.let { list ->
-            for (i in 0 until list.length()) {
-                val service = list.optJSONObject(i) ?: continue
-                val moyEleve = service.optJSONObject("moyEleve")?.optString("V").orEmpty()
-                val value = moyEleve.replace(',', '.').toDoubleOrNull() ?: continue
-                val matiere = service.optJSONObject("Matiere")?.optJSONObject("V")
-                val subjectId = matiere?.optString("N")?.ifEmpty { null }
-                    ?: service.optString("N").ifEmpty { matiere?.optString("L") ?: service.optString("L") }
-                val subjectName = matiere?.optString("L") ?: service.optString("L")
-                subjects.getOrPut(subjectId) {
-                    PronoteSubjectDto(
-                        id = subjectId,
-                        nom = subjectName,
-                        nomCourt = subjectName.take(3).uppercase(),
-                    )
-                }
-                averages.add(PronoteSubjectAverageDto(matiere = subjectId, moyenne = value, periode = active.name))
-            }
-        }
-
-        val generalAverage = response.optJSONObject("moyGenerale")?.optString("V")
-            ?.replace(',', '.')?.toDoubleOrNull()
         // Pronote expose "NOM Prénom" : le prénom est après le dernier espace.
         val fullName = userResource?.name.orEmpty().trim()
         val firstName = if (fullName.contains(' ')) fullName.substringAfterLast(' ') else ""
         val lastName = if (fullName.contains(' ')) fullName.substringBeforeLast(' ') else fullName
 
-        return PronoteRawPayload(
+        return parseSnapshotResponse(
+            response = response,
             student = PronoteStudentDto(
                 id = userResource?.id,
                 prenom = firstName,
@@ -675,13 +619,8 @@ internal class PronoteSession private constructor(
                 classe = userResource?.className,
                 etablissement = userResource?.establishmentName,
             ),
-            subjects = subjects.values.toList(),
-            grades = grades,
-            subjectAverages = averages,
-            generalAverage = generalAverage,
-            period = active.name,
+            active = PronotePeriodDto(id = active.id, name = active.name),
             periods = periods.map { PronotePeriodDto(id = it.id, name = it.name) },
-            periodId = active.id,
         )
     }
 
@@ -841,23 +780,99 @@ internal class PronoteSession private constructor(
         return hours.takeIf { it.size >= 2 }
     }
 
-    private fun decodeGradeValue(raw: String): Pair<Double, Boolean> {
-        if (raw.contains('|')) {
-            val points = raw.substringBefore('|').replace(',', '.').toDoubleOrNull() ?: 0.0
-            val kind = raw.substringAfter('|', "0").toIntOrNull() ?: 0
-            val zeroed = kind == 6 || kind == 7
-            return (if (zeroed) 0.0 else points) to (kind != 0)
+}
+
+/**
+ * Décode une réponse `DernieresNotes` en payload brut.
+ *
+ * Séparé de la requête HTTP pour être testé sur un JSON Pronote réaliste :
+ * annotations et devoirs sans note ignorés, absences/travaux non rendus
+ * comptés 0, dates en tableau, matières sans moyenne, notes bonus ou
+ * facultatives.
+ */
+internal fun parseSnapshotResponse(
+    response: JSONObject,
+    student: PronoteStudentDto,
+    active: PronotePeriodDto,
+    periods: List<PronotePeriodDto>,
+): PronoteRawPayload {
+    val subjects = LinkedHashMap<String, PronoteSubjectDto>()
+    fun upsertSubject(id: String, name: String, coefficient: Double? = null) {
+        val existing = subjects[id]
+        subjects[id] = when {
+            existing == null -> PronoteSubjectDto(
+                id = id,
+                nom = name,
+                nomCourt = name.take(3).uppercase(),
+                coefficient = coefficient,
+            )
+            existing.coefficient == null && coefficient != null ->
+                existing.copy(coefficient = coefficient)
+            else -> existing
         }
-        return (raw.replace(',', '.').toDoubleOrNull() ?: 0.0) to false
     }
 
-    private fun decodePronoteDate(raw: String): String? {
-        val parts = raw.split('/')
-        if (parts.size != 3) return null
-        val day = parts[0].toIntOrNull() ?: return null
-        val month = parts[1].toIntOrNull() ?: return null
-        val year = parts[2].toIntOrNull() ?: return null
-        return "%04d-%02d-%02d".format(year, month, day)
+    val grades = mutableListOf<PronoteGradeDto>()
+    response.optJSONObject("listeDevoirs")?.optJSONArray("V")?.let { list ->
+        for (i in 0 until list.length()) {
+            val devoir = list.optJSONObject(i) ?: continue
+            val service = devoir.optJSONObject("service")?.optJSONObject("V") ?: continue
+            val subjectId = service.optString("N").ifEmpty { service.optString("L") }
+            val subjectName = service.optString("L")
+            // La matière existe même si ce devoir n'est qu'une annotation.
+            upsertSubject(subjectId, subjectName, pronoteDouble(service, "coefficient"))
+            // Une annotation (absent, non noté…) ou un devoir sans note est
+            // ignoré : ce n'est pas une note, et l'inscrire comme 0/20 ferait
+            // apparaître une fausse « dernière note ».
+            val note = parsePronoteGrade(devoir.optJSONObject("note")?.optString("V").orEmpty())
+                ?: continue
+            val bareme = pronoteDouble(devoir, "bareme")?.takeIf { it > 0.0 } ?: 20.0
+            grades.add(
+                PronoteGradeDto(
+                    id = devoir.optString("N"),
+                    matiere = subjectId,
+                    intitule = devoir.optString("commentaire").ifEmpty { subjectName },
+                    note = note,
+                    bareme = bareme,
+                    coefficient = pronoteDouble(devoir, "coefficient") ?: 1.0,
+                    date = parsePronoteDate(devoir.opt("date")),
+                    commentaire = devoir.optString("commentaire").takeIf { it.isNotEmpty() },
+                    nonSignificatif = false,
+                    estBonus = devoir.optBoolean("estBonus", false),
+                    estFacultatif = devoir.optBoolean("estFacultatif", false),
+                ),
+            )
+        }
     }
+
+    val averages = mutableListOf<PronoteSubjectAverageDto>()
+    response.optJSONObject("listeServices")?.optJSONArray("V")?.let { list ->
+        for (i in 0 until list.length()) {
+            val service = list.optJSONObject(i) ?: continue
+            val matiere = service.optJSONObject("Matiere")?.optJSONObject("V")
+            val subjectId = matiere?.optString("N")?.ifEmpty { null }
+                ?: service.optString("N").ifEmpty { matiere?.optString("L") ?: service.optString("L") }
+            val subjectName = matiere?.optString("L")?.ifEmpty { null } ?: service.optString("L")
+            upsertSubject(
+                subjectId,
+                subjectName,
+                pronoteDouble(service, "coefficient")
+                    ?: matiere?.let { pronoteDouble(it, "coefficient") },
+            )
+            val value = pronoteDouble(service, "moyEleve") ?: continue
+            averages.add(PronoteSubjectAverageDto(matiere = subjectId, moyenne = value, periode = active.name))
+        }
+    }
+
+    return PronoteRawPayload(
+        student = student,
+        subjects = subjects.values.toList(),
+        grades = grades,
+        subjectAverages = averages,
+        generalAverage = pronoteDouble(response, "moyGenerale"),
+        period = active.name.orEmpty(),
+        periods = periods,
+        periodId = active.id,
+    )
 }
 

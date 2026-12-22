@@ -71,6 +71,43 @@ internal fun pronoteList(parent: JSONObject, key: String): List<JSONObject> {
 internal fun pronoteValue(parent: JSONObject, key: String): Any? =
     unwrapPronote(parent.opt(key))
 
+/** Nombre d'une clé Pronote : nombre nu, chaîne « 15,5 » ou objet `{ "V": … }`. */
+internal fun pronoteDouble(parent: JSONObject, key: String): Double? =
+    when (val value = unwrapPronote(parent.opt(key))) {
+        is Number -> value.toDouble()
+        is String -> value.trim().replace(',', '.').toDoubleOrNull()
+        else -> null
+    }
+
+/**
+ * Décode `note.V` d'un devoir Pronote.
+ *
+ * Le format est `"15,5"` pour une note, `"15,5|0"` avec un suffixe de type,
+ * ou `"|1"`…`"|8"` pour une annotation (absent, dispensé, non noté, inapte,
+ * non rendu, absent compté 0, non rendu compté 0, félicitations).
+ *
+ * Rend `null` pour une annotation qui n'est pas une note : l'inscrire comme
+ * un 0/20 faisait apparaître une fausse « dernière note » et pesait dans les
+ * moyennes recalculées. Les annotations 6 et 7 (absence injustifiée, travail
+ * non rendu) comptent comme un 0 dans la moyenne, exactement comme dans
+ * Pronote ; les autres annotations ne comptent pas.
+ */
+internal fun parsePronoteGrade(raw: String): Double? {
+    val text = raw.trim()
+    if (text.isEmpty()) return null
+    val points = text.substringBefore('|').trim().replace(',', '.').toDoubleOrNull()
+    val kind = if (text.contains('|')) {
+        text.substringAfter('|').substringBefore('|').trim().toIntOrNull() ?: 0
+    } else {
+        0
+    }
+    return when {
+        kind == 6 || kind == 7 -> 0.0
+        kind != 0 -> null
+        else -> points
+    }
+}
+
 private fun unwrapPronote(value: Any?): Any? = when (value) {
     is JSONObject -> if (value.has("V")) unwrapPronote(value.opt("V")) else value
     is JSONArray -> value

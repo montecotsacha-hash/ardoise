@@ -83,12 +83,16 @@ class SyncWorker(
                     event = LocalNotifications.gradeEvent(accountId, grade),
                 )
             } else if (preferences.notifyAverageChange && averageAlert != null) {
-                LocalNotifications.notify(
+                // La valeur n'entre dans la mémoire des annonces qu'après un
+                // envoi réel : une note qui prend la place laissait sinon une
+                // moyenne jamais dite passer pour déjà dite.
+                val posted = LocalNotifications.notify(
                     applicationContext,
                     "Ta moyenne a changé",
                     averageAlert.body,
                     event = averageAlert.event,
                 )
+                if (posted) container.averageAlerts.markAnnounced(averageAlert)
             }
         }
 
