@@ -37,13 +37,12 @@ import com.pronote.clay.ui.theme.luminanceIsDark
 /**
  * Shader AGSL de la barre « Liquid Glass ».
  *
- * Ce n'est pas un simple flou : chaque pixel de la pilule échantillonne le
- * contenu situé derrière elle, décalé vers l'intérieur de la lentille. Le
- * décalage est fort sur presque toute la pilule (bord arrondi et extrémités)
- * et s'annule au centre : le contenu paraît fortement grossi et plié à travers
- * une épaisse lentille bombée. Trois échantillons flous décalés (rouge, vert, bleu)
- * ajoutent une légère dispersion chromatique, comme sur du vrai verre, et un
- * reflet spéculaire directionnel donne le relief 3D.
+ * Ce n'est pas un simple flou : le contenu derrière la pilule est d'abord
+ * diffusé (flou à 9 points), puis décalé vers l'intérieur seulement sur le
+ * bord de la lentille — comme le bord épais d'un verre bombé. Le centre reste
+ * net et lisible, sans pli ni traînée. Trois échantillons très légèrement
+ * décalés (rouge, vert, bleu) donnent un fin liseré chromatique sur le bord,
+ * et un reflet spéculaire directionnel ajoute le relief 3D.
  */
 internal const val LiquidGlassAgsL = """
 uniform shader content;
@@ -54,13 +53,14 @@ uniform float refraction;
 uniform float dispersion;
 
 half4 blurred(float2 p, float radius) {
-    // Croix à 5 points : assez doux pour le verre, deux fois moins coûteux
-    // qu'un noyau 9 points répété sur les trois canaux.
-    half4 acc = content.eval(p) * 0.40;
-    acc += content.eval(p + float2(radius, 0.0)) * 0.15;
-    acc += content.eval(p - float2(radius, 0.0)) * 0.15;
-    acc += content.eval(p + float2(0.0, radius)) * 0.15;
-    acc += content.eval(p - float2(0.0, radius)) * 0.15;
+    // Noyau à 9 points (croix + diagonales) : un vrai verre dépoli, pas une
+    // copie décalée du texte.
+    float d = radius * 0.7071;
+    half4 acc = content.eval(p) * 0.25;
+    acc += (content.eval(p + float2(radius, 0.0)) + content.eval(p - float2(radius, 0.0)) +
+            content.eval(p + float2(0.0, radius)) + content.eval(p - float2(0.0, radius))) * 0.125;
+    acc += (content.eval(p + float2(d, d)) + content.eval(p + float2(-d, d)) +
+            content.eval(p + float2(d, -d)) + content.eval(p + float2(-d, -d))) * 0.0625;
     return acc;
 }
 
@@ -74,24 +74,25 @@ half4 main(float2 coord) {
     float dist = length(delta);
     float2 normal = dist > 0.0001 ? delta / dist : float2(0.0);
     float depth = max(r - dist, 0.0);
-    float t = 1.0 - clamp(depth / (r * 0.98), 0.0, 1.0);
-    // Courbe large : presque toute la pilule déforme, pas seulement le bord.
-    float lens = pow(t, 1.35);
+    // La lentille ne travaille que sur le bord (40 % du rayon) : le centre
+    // reste calme et net, donc aucun texte dédoublé.
+    float t = 1.0 - clamp(depth / (r * 0.40), 0.0, 1.0);
+    float lens = pow(t, 2.0);
 
-    // Lentille : décale l'échantillon vers le centre, fort sur les bords et
-    // les extrémités ; le pli est borné pour ne pas inverser l'image.
-    float dip = min(h * refraction * lens, dist * 0.95);
+    // Décalage vers l'intérieur, borné à la moitié de la distance au centre
+    // pour ne jamais replier l'image sur elle-même.
+    float dip = min(h * refraction * lens, dist * 0.50);
     float2 base = coord - normal * dip;
-    float blurRadius = h * 0.022;
+    float blurRadius = h * 0.060;
     float spread = dip * dispersion;
     half4 mid = blurred(base, blurRadius);
     half4 red = blurred(base + normal * spread, blurRadius);
     half4 blue = blurred(base - normal * spread, blurRadius);
     half3 col = half3(red.r, mid.g, blue.b);
 
-    // Le verre ravive légèrement ce qu'il couvre.
+    // Le verre ravive à peine ce qu'il couvre.
     half luma = dot(col, half3(0.2126, 0.7152, 0.0722));
-    col = mix(half3(luma, luma, luma), col, 1.22);
+    col = mix(half3(luma, luma, luma), col, 1.10);
 
     // Teinte du thème : les libellés restent lisibles sur tout contenu.
     col = mix(col, half3(tint.r, tint.g, tint.b), half(tintAmount));
@@ -101,10 +102,10 @@ half4 main(float2 coord) {
     float3 normal3 = normalize(float3(normal.x * slope, normal.y * slope, 1.0));
     float3 lightDir = normalize(float3(-0.42, -0.62, 0.66));
     float diffuse = max(dot(normal3, lightDir), 0.0);
-    float specular = pow(diffuse, 24.0) * lens;
+    float specular = pow(diffuse, 20.0) * lens;
     float shade = lens * max(dot(normal, float2(0.42, 0.62)), 0.0);
-    col += half3(specular * 0.65, specular * 0.65, specular * 0.65);
-    col *= half(1.0 - 0.14 * shade);
+    col += half3(specular * 0.40, specular * 0.40, specular * 0.40);
+    col *= half(1.0 - 0.10 * shade);
     float rim = t * t * t * max(dot(normal, float2(-0.42, -0.62)), 0.0);
     col += half3(rim * 0.24, rim * 0.24, rim * 0.24);
 
@@ -123,9 +124,9 @@ private fun liquidGlassEffect(size: IntSize, tint: Color, dark: Boolean): Render
         val shader = RuntimeShader(LiquidGlassAgsL)
         shader.setFloatUniform("size", size.width.toFloat(), size.height.toFloat())
         shader.setFloatUniform("tint", tint.red, tint.green, tint.blue)
-        shader.setFloatUniform("tintAmount", if (dark) 0.24f else 0.18f)
-        shader.setFloatUniform("refraction", 0.62f)
-        shader.setFloatUniform("dispersion", 0.18f)
+        shader.setFloatUniform("tintAmount", if (dark) 0.36f else 0.46f)
+        shader.setFloatUniform("refraction", 0.30f)
+        shader.setFloatUniform("dispersion", 0.05f)
         PlatformRenderEffect.createRuntimeShaderEffect(shader, "content")
             .asComposeRenderEffect()
     }.getOrNull()
@@ -164,7 +165,7 @@ internal fun LiquidGlassBackdrop(
     }
     val density = LocalDensity.current
     val fallback = remember(density) {
-        blurFallback(with(density) { 10.dp.toPx() })
+        blurFallback(with(density) { 16.dp.toPx() })
     }
     val activeEffect = effect ?: fallback
 
@@ -199,8 +200,8 @@ internal fun LiquidGlassBackdrop(
                         tint.copy(
                             alpha = when {
                                 activeEffect == null -> 0.90f
-                                dark -> 0.45f
-                                else -> 0.40f
+                                dark -> 0.55f
+                                else -> 0.58f
                             },
                         ),
                     ),

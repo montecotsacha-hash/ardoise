@@ -1,15 +1,15 @@
 {
-  "version": "2.3.1",
-  "codename": "Drisse",
-  "versionCode": 48,
-  "bundle": "index-BkIjmW0T.js",
+  "version": "2.3.2",
+  "codename": "Bordereau",
+  "versionCode": 49,
+  "bundle": "index-BffxTLfY.js",
   "assetCount": 11,
-  "assetsSha256": "62a54ebe9f054662bf00f8e54961cc293e7d91916c3f9f273d465de1031e02ad",
+  "assetsSha256": "49c0f4068f610de58b771be8a8bdcdde87b468102dc29329d827fceaa6f233b4",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.1",
-    "versionCode": 48,
+    "versionName": "2.3.2",
+    "versionCode": 49,
     "size": 13356888,
-    "sha256": "19e8d4149aa0f4af5e6f867f40fe5fa51ef9bf634ccab1c8da7103ac3937b4bf"
+    "sha256": "65b7c601e48d94516af32110fe08aeee4b3e64bf5613fc94b3e2356e6252ca81"
   }
 }
