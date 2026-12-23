@@ -40,17 +40,17 @@ un compte Play public personnel gratuit :
 | Élément                     | Valeur                                                                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------ |
 | `applicationId`             | `com.pronote.clay`                                                                         |
-| Version                     | 2.3.7 « Poulie » (versionCode 54)                                                       |
+| Version                     | 2.3.8 « Taquet » (versionCode 55)                                                       |
 | Android minimum / cible     | API 26 (8.0) / API 35                                                                      |
-| APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `1f5201466a73f68f3074e146c38f206e5c5d47359a6abbf933e0251132145b7f` |
-| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `85851703257c58bd336b0dd83b16cecd8b224f949b6311463de99a6cdbb3deb2` |
+| APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `c1e77c612a5287ff1b3db3266c32c075f65f0151697d1ebc322ca7f3810375cb` |
+| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `d2da87a527878edc76673cc67af804bc31c6970142b9bb977d6792c52ed8031a` |
 | Clé d'upload                | `android/app/upload-keystore.jks` (RSA 4096, valable 30 ans, créée le 14/11/2026), hors git |
 | Mots de passe de la clé     | `android/app/keystore.properties`, hors git                                                |
 | Captures d'écran            | `screenshots/app/` — captures réelles de l'app sur émulateur 720×1560 (Play, magasins, Github) |
 | Page de téléchargement      | <https://ardoise.freebuff.page>                                                            |
 
 Note : la page publique sert **exactement** l'APK de la release GitHub —
-`/version.json` annonce `versionCode` 54 et l'empreinte du fichier téléchargé
+`/version.json` annonce `versionCode` 55 et l'empreinte du fichier téléchargé
 est celle de `SHA256SUMS.txt`.
 
 Cet alignement est automatique. À chaque tag `v*`, le workflow

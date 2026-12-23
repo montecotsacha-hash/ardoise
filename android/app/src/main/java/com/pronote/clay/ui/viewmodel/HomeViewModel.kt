@@ -22,6 +22,7 @@ import com.pronote.clay.notifications.PendingNotification
 import com.pronote.clay.sync.SyncManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -178,9 +179,15 @@ class HomeViewModel(
      * Le nom de la ville part seul vers la Base Adresse Nationale puis vers
      * l'annuaire PRONOTE : aucun identifiant, aucune donnée personnelle.
      */
+    private var searchJob: Job? = null
+
     fun searchSchools() {
         val query = SchoolSearch.normalizeQuery(_schoolPicker.value.query)
-        if (query.length < SchoolSearch.MIN_QUERY_LENGTH || _schoolPicker.value.searching) return
+        if (query.length < SchoolSearch.MIN_QUERY_LENGTH) return
+        // Une nouvelle recherche remplace la précédente au lieu d'attendre
+        // qu'elle finisse : sinon une requête abandonnée laissait le sablier
+        // allumé pour toujours.
+        searchJob?.cancel()
         // Une ville déjà cherchée s'affiche tout de suite, pendant que la
         // requête vérifie s'il y a du nouveau.
         _schoolPicker.value = SchoolPickerState(
@@ -188,7 +195,7 @@ class HomeViewModel(
             searching = true,
             results = container.schoolDirectory.cached(query),
         )
-        viewModelScope.launch {
+        searchJob = viewModelScope.launch {
             val result = container.schoolDirectory.search(query)
             // La ville tapée a changé pendant la requête : ce résultat est
             // périmé et ne doit pas effacer le texte en cours de saisie.
@@ -254,7 +261,12 @@ class HomeViewModel(
      */
     fun selectPeriod(periodId: String) {
         val accountId = container.activeAccountId() ?: return
-        if (_selectedPeriod.value == periodId) return
+        val previousPeriod = _selectedPeriod.value
+        if (previousPeriod == periodId) return
+        val previousState = _state.value
+        val previousSnapshot = (previousState as? HomeUiState.Success)?.snapshot
+            ?: (previousState as? HomeUiState.SyncIssue)?.snapshot
+            ?: (previousState as? HomeUiState.Offline)?.snapshot
         _selectedPeriod.value = periodId
         // Le choix est retenu TOUT DE SUITE, avant le réseau : une synchro qui
         // échoue (hors ligne, session morte) ne doit pas le faire disparaître
@@ -278,10 +290,14 @@ class HomeViewModel(
                     // générique affichait la moyenne du trimestre précédent sous
                     // le nouveau libellé : elle semblait ne jamais bouger.
                     val cached = container.getCachedData.execute(accountId, periodId)
-                    // Sans cache pour ce trimestre, on garde l'instantané déjà
-                    // affiché : renvoyer un Error sans données rouvrait l'écran
-                    // de connexion alors que la session était valide.
-                    val fallback = cached ?: container.currentSnapshot(accountId)
+                    if (cached == null && previousPeriod != null) {
+                        // Aucun cache pour ce trimestre : on revient au
+                        // trimestre précédent plutôt que d'afficher ses données
+                        // sous le nouveau libellé ou de rouvrir la connexion.
+                        _selectedPeriod.value = previousPeriod
+                        container.rememberPeriod.execute(accountId, previousPeriod)
+                    }
+                    val fallback = cached ?: previousSnapshot
                     _state.value = if (fallback != null) {
                         HomeUiState.SyncIssue(
                             snapshot = fallback,
@@ -304,7 +320,16 @@ class HomeViewModel(
     }
 
     fun updateSchoolQuery(value: String) {
-        _schoolPicker.value = _schoolPicker.value.copy(query = value)
+        val previous = _schoolPicker.value
+        if (SchoolSearch.normalizeQuery(value) != SchoolSearch.normalizeQuery(previous.query)) {
+            // Nouvelle ville en cours de frappe : la recherche précédente est
+            // abandonnée et le sablier s'éteint.
+            searchJob?.cancel()
+            searchJob = null
+            _schoolPicker.value = previous.copy(query = value, searching = false)
+        } else {
+            _schoolPicker.value = previous.copy(query = value)
+        }
     }
 
     fun updateLoginSchoolUrl(value: String) {

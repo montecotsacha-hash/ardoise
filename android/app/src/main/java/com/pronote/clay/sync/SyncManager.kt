@@ -8,7 +8,6 @@ import com.pronote.clay.domain.Grade
 import com.pronote.clay.domain.SchoolSnapshot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Locale
 

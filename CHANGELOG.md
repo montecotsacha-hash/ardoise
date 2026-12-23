@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.3.8` — « Taquet » — 23 décembre 2026 : deux derniers ajustements après relecture. Changer de ville pendant une recherche d'établissement n'y laisse plus le sablier bloqué ; choisir un trimestre sans cache qui échoue revient au trimestre précédent au lieu d'afficher les notes de l'ancien sous le nouveau nom.
 - `2.3.7` — « Poulie » — 23 décembre 2026 : grand passage de vérification sur toute l'application. Le réglage « Réduire les animations » est enfin enregistré entre deux lancements ; le verrou biométrique ne peut plus être activé sans verrou d'appareil et ne se contourne plus après une mort du processus en arrière-plan ; le repli du coffre en cas de Keystore indisponible reste vraiment en mémoire au lieu d'écrire en clair ; les instantanés ne mélangent plus deux comptes au préfixe commun et la moyenne guérie conserve les 0,00 ; la bascule de trimestre, la recherche de ville, le cache de semaine et les réglages résistent aux réponses tardives, aux rotations et aux saisies rapides ; le dialogue de mise à jour vérifie l'empreinte SHA-256 de l'APK téléchargé et les tests peuvent à nouveau injecter un faux téléchargeur ; le connecteur protège le numéro d'ordre partagé, lit le JSON avant de chercher des pages d'erreur et accepte les listes directes de devoirs et de services ; le worker de fond ne relit plus deux fois l'instantané ni ne redemande une connexion sur une erreur définitive ; les cartes, boutons et onglets suivent le thème et l'accessibilité ; le widget « Objectif » vise la même cible que l'accueil.
 - `2.3.6` — « Moulinet » — 23 décembre 2026 : finitions de l'écran de mise à jour. L'animation du logo reste affichée si l'appareil tourne pendant sa lecture, elle joue aussi en mode « Réduire les animations » (version figée plus courte), le reflet est coupé dans ce mode, l'ombre du logo n'est plus rognée par la transformation, le message s'adapte quand l'application n'a pas encore de données (« Ardoise démarre… ») et le logo est désormais un seul composant partagé par la connexion, le chargement et la mise à jour.
 - `2.3.5` — « Écope » — 23 décembre 2026 : le dialogue de mise à jour redevient une carte opaque et nette (fond pleine couleur du thème, liseré et ombre) au lieu d'un panneau translucide. Au premier lancement qui suit une mise à jour installée, un écran d'accueil dédié anime le logo d'Ardoise pendant que l'application se recharge : il pousse avec un léger rebond, tangue doucement, un reflet le traverse et un halo respire derrière lui, puis l'écran s'efface — un toucher passe l'animation et « Réduire les animations » l'écourte et la fige.
@@ -64,5 +65,5 @@ réserve promettait donc des noms déjà donnés. Un test vérifie désormais qu
 chaque nom de la réserve est libre et unique.
 
 - `Ridoir`
-- `Taquet`
 - `Cordage`
+- `Bordage`
