@@ -1,15 +1,15 @@
 {
-  "version": "2.3.10",
-  "codename": "Cordage",
-  "versionCode": 57,
-  "bundle": "index-CEpveBft.js",
+  "version": "2.3.11",
+  "codename": "Bordage",
+  "versionCode": 58,
+  "bundle": "index-Drk5n9zb.js",
   "assetCount": 11,
-  "assetsSha256": "99046073dcbd8de24dd3988dc5cca6c9779a9d01be8826fd9617031f9e48c8b5",
+  "assetsSha256": "6ffe528fe71368bc4b0559ea592647ba13a7807f23036b31702273d1f062e7ad",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.10",
-    "versionCode": 57,
+    "versionName": "2.3.11",
+    "versionCode": 58,
     "size": 13373276,
-    "sha256": "d27e48a892acddf10019696437dbf35ee083cd6af434a39bce5996914b4ddbe3"
+    "sha256": "61be0ee4c9b9f336d82c4a16ce26e1e287ed84647da036324cb87a3baac8b041"
   }
 }

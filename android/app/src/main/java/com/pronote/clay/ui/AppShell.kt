@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -45,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +79,7 @@ import com.pronote.clay.ui.theme.AmbientBackdrop
 import com.pronote.clay.ui.theme.LocalReduceMotion
 import com.pronote.clay.ui.viewmodel.HomeViewModel
 import com.pronote.clay.ui.viewmodel.TimetableViewModel
+import kotlinx.coroutines.delay
 
 /**
  * Les trois sections de l'app.
@@ -235,6 +238,16 @@ private fun FloatingNavBar(
     val tabs = AppSection.entries
     var pillOrigin by remember { mutableStateOf(Offset.Zero) }
 
+    // À l'ouverture de l'application, la barre monte du bas de l'écran et se
+    // pose à sa place avec un ressort qui rebondit.
+    val navEnter = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reduceMotion) {
+            delay(240)
+            navEnter.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 170f))
+        }
+    }
+
     // Position animée de la pastille, en unités d'onglet.
     val selection by animateFloatAsState(
         targetValue = section.ordinal.toFloat(),
@@ -252,7 +265,12 @@ private fun FloatingNavBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp)
+            .graphicsLayer {
+                val e = navEnter.value
+                translationY = (1f - e) * 180.dp.toPx()
+                alpha = e.coerceIn(0f, 1f)
+            },
     ) {
         BoxWithConstraints(
             modifier = Modifier

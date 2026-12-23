@@ -39,7 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,12 +76,26 @@ fun ArdoiseLogo(
             .clay(depth = depth, shape = shape, tint = MaterialTheme.colorScheme.primary),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            Icons.Rounded.School,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(iconSize),
-        )
+        // Le vrai logo Ardoise : trois barres montantes, l'escalier de
+        // l'icône de l'application (et non l'icône « école » générique).
+        Canvas(Modifier.size(iconSize * 1.75f)) {
+            val w = this.size.width
+            val h = this.size.height
+            val barW = w * 0.23f
+            val gap = w * 0.10f
+            val startX = w * 0.085f
+            val bottom = h * 0.94f
+            val heights = floatArrayOf(0.34f, 0.56f, 0.80f)
+            heights.forEachIndexed { index, fraction ->
+                val top = bottom - h * fraction
+                drawRoundRect(
+                    color = Color.White,
+                    topLeft = Offset(startX + index * (barW + gap), top),
+                    size = Size(barW, bottom - top),
+                    cornerRadius = CornerRadius(barW * 0.30f),
+                )
+            }
+        }
     }
 }
 
@@ -291,7 +307,7 @@ fun LaunchIntroOverlay(
         onReveal()
         drop.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.58f, stiffness = 190f),
+            animationSpec = spring(dampingRatio = 0.60f, stiffness = 150f),
         )
         onFinished()
     }

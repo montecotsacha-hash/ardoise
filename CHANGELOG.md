@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.3.11` — « Bordage » — 23 décembre 2026 : l'animation de lancement montre le vrai logo (les trois barres violettes de l'icône) qui descend hors de l'écran en révélant l'accueil, et la barre de navigation monte du bas avec un rebond avant de se poser.
 - `2.3.10` — « Cordage » — 23 décembre 2026 : animation de lancement. Le logo apparaît en fondu puis sort par le bas de l'écran avec un ressort souple ; pendant sa descente, la moyenne, la courbe et les notes se déploient avec leurs animations habituelles. L'animation respecte « Réduire les animations » et cède la place à l'écran de mise à jour quand une nouvelle version vient d'être installée.
 - `2.3.9` — « Ridoir » — 23 décembre 2026 : les widgets sont remis d'aplomb. Ils lisent désormais les mêmes données que l'app : le widget « Dernière note » affiche le vrai titre du devoir (« DS n°4 ») et non plus seulement la matière, en dernier recours la matière, et son texte de note est celui de la liste ; le widget « Dernières notes » montre le titre, la matière et la date de chaque note ; le widget « Moyennes par matière » reprend l'ordre de l'app et calcule les moyennes manquantes depuis les notes. Les widgets se redessinent après une connexion, une déconnexion et un changement de trimestre hors ligne, et leurs mises à jour passent par un seul fil pour ne plus se dépasser ni laisser un ancien rendu écraser le nouveau.
 - `2.3.8` — « Taquet » — 23 décembre 2026 : deux derniers ajustements après relecture. Changer de ville pendant une recherche d'établissement n'y laisse plus le sablier bloqué ; choisir un trimestre sans cache qui échoue revient au trimestre précédent au lieu d'afficher les notes de l'ancien sous le nouveau nom.
@@ -66,6 +67,6 @@ Trois entrées y étaient déjà prises par des versions publiées (`Carré` 2.0
 réserve promettait donc des noms déjà donnés. Un test vérifie désormais que
 chaque nom de la réserve est libre et unique.
 
-- `Bordage`
 - `Galoche`
 - `Écubier`
+- `Dalot`
