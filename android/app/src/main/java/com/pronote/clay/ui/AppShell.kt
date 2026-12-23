@@ -244,7 +244,7 @@ private fun FloatingNavBar(
     LaunchedEffect(Unit) {
         if (!reduceMotion) {
             delay(240)
-            navEnter.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 170f))
+            navEnter.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 125f))
         }
     }
 

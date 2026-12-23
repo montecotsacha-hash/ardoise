@@ -1,15 +1,15 @@
 {
-  "version": "2.3.12",
-  "codename": "Galoche",
-  "versionCode": 59,
-  "bundle": "index-BvRNZAG0.js",
+  "version": "2.3.13",
+  "codename": "Écubier",
+  "versionCode": 60,
+  "bundle": "index-BP8vsT0f.js",
   "assetCount": 11,
-  "assetsSha256": "e755ea6d4e4f4e3773ec536ede5f6d8b0582c0e422dbf1b6e4a402b6e31656f5",
+  "assetsSha256": "7bc38d17e2df9386326887c47c5129b3591b04316666bc32ba351678fe938eb1",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.12",
-    "versionCode": 59,
+    "versionName": "2.3.13",
+    "versionCode": 60,
     "size": 13373276,
-    "sha256": "1e78d7bf337ce7fb42e0608480f03b22f4503c380ae4c46a406de59835c45fbf"
+    "sha256": "114324fda8ae0d4c499e32e87e58fe322a3c20f6a87017197f56710393b4b820"
   }
 }

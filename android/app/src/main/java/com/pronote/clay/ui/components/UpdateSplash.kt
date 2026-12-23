@@ -59,8 +59,9 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Logo d'Ardoise : la tuile d'argile aux couleurs du thème avec le symbole de
- * l'école, telle qu'elle ouvre l'écran de connexion.
+ * Logo d'Ardoise : la tuile violette de l'icône de l'application, avec son
+ * halo clair et son escalier blanc. La couleur et les coins sont fixes (et
+ * non pris dans le thème dynamique) pour rester identiques à l'icône.
  */
 @Composable
 fun ArdoiseLogo(
@@ -69,11 +70,12 @@ fun ArdoiseLogo(
     depth: Dp = 14.dp,
     iconSize: Dp = 30.dp,
 ) {
-    val shape = RoundedCornerShape(size * 0.44f)
+    // Même rayon que `public/icon.svg` : 26 sur une planche de 108.
+    val shape = RoundedCornerShape(size * 0.24f)
     Box(
         modifier = modifier
             .size(size)
-            .clay(depth = depth, shape = shape, tint = MaterialTheme.colorScheme.primary),
+            .clay(depth = depth, shape = shape, tint = Color(0xFF9B7BE0)),
         contentAlignment = Alignment.Center,
     ) {
         // Dessin exact de `public/icon.svg` et de l'icône Android : halo clair
@@ -171,7 +173,7 @@ fun UpdateSplashOverlay(
         label = "reflet",
     )
     val angle = phase * 2f * PI.toFloat()
-    val shape = RoundedCornerShape(96.dp * 0.44f)
+    val shape = RoundedCornerShape(96.dp * 0.24f)
 
     Box(
         modifier = Modifier
@@ -311,11 +313,13 @@ fun LaunchIntroOverlay(
             }
             scale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 420f))
         }
-        delay(70)
+        // Laisse le logo bien se voir, puis le fait descendre lentement hors
+        // de l'écran : les widgets de l'accueil se déploient derrière lui.
+        delay(220)
         onReveal()
         drop.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.60f, stiffness = 150f),
+            animationSpec = spring(dampingRatio = 0.66f, stiffness = 105f),
         )
         onFinished()
     }
@@ -328,12 +332,14 @@ fun LaunchIntroOverlay(
             modifier = Modifier
                 .graphicsLayer {
                     val d = drop.value
-                    val fadeOut = 1f - ((d - 0.68f) / 0.32f).coerceIn(0f, 1f)
+                    // Reste opaque pendant presque toute la descente ; ne
+                    // s'estompe qu'une fois arrivé au bord bas de l'écran.
+                    val fadeOut = 1f - ((d - 0.76f) / 0.16f).coerceIn(0f, 1f)
                     alpha = (fade.value * fadeOut).coerceIn(0f, 1f)
                     val s = scale.value * (1f + 0.05f * d)
                     scaleX = s
                     scaleY = s
-                    translationY = d * (screenH / 2f + 110.dp.toPx())
+                    translationY = d * (screenH / 2f + 130.dp.toPx())
                 },
         ) {
             ArdoiseLogo(size = 104.dp, depth = 18.dp, iconSize = 50.dp)

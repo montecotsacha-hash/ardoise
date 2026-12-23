@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.3.13` — « Écubier » — 23 décembre 2026 : vérifié sur émulateur, le logo est désormais exactement celui de l'icône (tuile violette fixe #9B7BE0 aux coins de 24 %, halo clair, escalier blanc) au lieu d'une tuile bleue trop ronde ; la descente du logo est plus lente et reste opaque presque jusqu'au bord bas pour bien révéler l'accueil ; le rebond de la barre de navigation est plus marqué.
 - `2.3.12` — « Galoche » — 23 décembre 2026 : le logo de l'animation et de toute l'application est maintenant le vrai, repris exactement de l'icône (`icon.svg`) : halo clair et escalier plein violet-blanc, à la place des barres séparées.
 - `2.3.11` — « Bordage » — 23 décembre 2026 : l'animation de lancement montre le vrai logo (les trois barres violettes de l'icône) qui descend hors de l'écran en révélant l'accueil, et la barre de navigation monte du bas avec un rebond avant de se poser.
 - `2.3.10` — « Cordage » — 23 décembre 2026 : animation de lancement. Le logo apparaît en fondu puis sort par le bas de l'écran avec un ressort souple ; pendant sa descente, la moyenne, la courbe et les notes se déploient avec leurs animations habituelles. L'animation respecte « Réduire les animations » et cède la place à l'écran de mise à jour quand une nouvelle version vient d'être installée.
@@ -68,6 +69,6 @@ Trois entrées y étaient déjà prises par des versions publiées (`Carré` 2.0
 réserve promettait donc des noms déjà donnés. Un test vérifie désormais que
 chaque nom de la réserve est libre et unique.
 
-- `Écubier`
 - `Dalot`
 - `Riban`
+- `Brague`
