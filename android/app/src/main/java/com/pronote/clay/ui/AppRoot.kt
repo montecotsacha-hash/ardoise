@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pronote.clay.notifications.LocalNotifications
 import com.pronote.clay.ui.components.ArdoiseLogo
+import com.pronote.clay.ui.components.LaunchIntroOverlay
 import com.pronote.clay.ui.components.UpdateSplashOverlay
 import com.pronote.clay.ui.screens.LoginScreen
 import com.pronote.clay.ui.theme.AmbientBackdrop
@@ -55,13 +56,22 @@ fun AppRoot(viewModel: HomeViewModel) {
     // `rememberSaveable` garde l'écran affiché si l'appareil tourne pendant
     // l'animation.
     var updateSplash by rememberSaveable { mutableStateOf(false) }
+    var splashChecked by rememberSaveable { mutableStateOf(false) }
+    // Introduction de lancement : logo en fondu puis sortie par le bas ;
+    // l'accueil ne se monte qu'au début de la descente pour que ses blocs
+    // (moyenne, courbe, notes) s'animent pendant que le logo s'éloigne.
+    var introDone by rememberSaveable { mutableStateOf(false) }
+    var introRevealReady by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val store = viewModel.container.preferences
         val current = viewModel.container.installedVersionCode
         val lastSeen = store.lastSeenVersionCode()
         if (lastSeen > 0 && current > lastSeen) updateSplash = true
         store.markVersionSeen(current)
+        splashChecked = true
     }
+    val showIntro = splashChecked && !updateSplash && !introDone && !animationsOff
+    val introGated = showIntro && !introRevealReady
     val hasContent = state is HomeUiState.Success ||
         state is HomeUiState.Offline ||
         state is HomeUiState.SyncIssue ||
@@ -121,12 +131,12 @@ fun AppRoot(viewModel: HomeViewModel) {
                     if (current.snapshot == null) {
                         // A failed login has no local data to show: back to the form.
                         LoginScreen(viewModel = viewModel)
-                    } else {
+                    } else if (!introGated) {
                         AppShell(viewModel)
                     }
-                is HomeUiState.Success -> AppShell(viewModel)
-                is HomeUiState.Offline -> AppShell(viewModel)
-                is HomeUiState.SyncIssue -> AppShell(viewModel)
+                is HomeUiState.Success -> if (!introGated) AppShell(viewModel)
+                is HomeUiState.Offline -> if (!introGated) AppShell(viewModel)
+                is HomeUiState.SyncIssue -> if (!introGated) AppShell(viewModel)
             }
             }
             if (updateSplash) {
@@ -134,6 +144,12 @@ fun AppRoot(viewModel: HomeViewModel) {
                     versionLabel = viewModel.container.installedVersionName,
                     statusMessage = splashMessage,
                     onFinished = { updateSplash = false },
+                )
+            }
+            if (showIntro) {
+                LaunchIntroOverlay(
+                    onReveal = { introRevealReady = true },
+                    onFinished = { introDone = true },
                 )
             }
         }

@@ -43,6 +43,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.pronote.clay.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -255,6 +258,61 @@ fun UpdateSplashOverlay(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/**
+ * Introduction de lancement : le logo apparaît en fondu, puis sort par le bas
+ * de l'écran avec un ressort souple. [onReveal] est appelé au moment où la
+ * descente commence : l'accueil se monte derrière et ses blocs (moyenne,
+ * courbe, notes) se déploient pendant que le logo s'éloigne.
+ */
+@Composable
+fun LaunchIntroOverlay(
+    onReveal: () -> Unit,
+    onFinished: () -> Unit,
+) {
+    val fade = remember { Animatable(0f) }
+    val scale = remember { Animatable(0.78f) }
+    val drop = remember { Animatable(0f) }
+    val screenH = with(LocalDensity.current) {
+        LocalConfiguration.current.screenHeightDp.dp.toPx()
+    }
+
+    LaunchedEffect(Unit) {
+        coroutineScope {
+            launch {
+                fade.animateTo(1f, tween(durationMillis = 190, easing = FastOutSlowInEasing))
+            }
+            scale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 420f))
+        }
+        delay(70)
+        onReveal()
+        drop.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.58f, stiffness = 190f),
+        )
+        onFinished()
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    val d = drop.value
+                    val fadeOut = 1f - ((d - 0.68f) / 0.32f).coerceIn(0f, 1f)
+                    alpha = (fade.value * fadeOut).coerceIn(0f, 1f)
+                    val s = scale.value * (1f + 0.05f * d)
+                    scaleX = s
+                    scaleY = s
+                    translationY = d * (screenH / 2f + 110.dp.toPx())
+                },
+        ) {
+            ArdoiseLogo(size = 104.dp, depth = 18.dp, iconSize = 50.dp)
         }
     }
 }

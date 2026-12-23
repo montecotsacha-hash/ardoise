@@ -1,15 +1,15 @@
 {
-  "version": "2.3.9",
-  "codename": "Ridoir",
-  "versionCode": 56,
-  "bundle": "index-DSsE72Vf.js",
+  "version": "2.3.10",
+  "codename": "Cordage",
+  "versionCode": 57,
+  "bundle": "index-CEpveBft.js",
   "assetCount": 11,
-  "assetsSha256": "e01f9500da6dc229284b590a6373d054ce457e8a2188687db1538f0a446c90af",
+  "assetsSha256": "99046073dcbd8de24dd3988dc5cca6c9779a9d01be8826fd9617031f9e48c8b5",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.9",
-    "versionCode": 56,
-    "size": 13373272,
-    "sha256": "e1a11205bdc78d6e12e4f45cc84cc677b4f009dc5d4cc85aaf839617450d8ec3"
+    "versionName": "2.3.10",
+    "versionCode": 57,
+    "size": 13373276,
+    "sha256": "6d27e7da6c378b471fc6ba1f0448da6f23f7c2b0911b1900842c5d6b796b71c5"
   }
 }
