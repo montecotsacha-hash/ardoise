@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.3.3` — « Épissure » — 23 décembre 2026 : le Liquid Glass suit le modèle mesuré du verre d'iOS 26. Le corps devient un vrai verre dépoli à deux échelles (flou fin qui garde la forme du contenu + flou large qui n'en garde que la couleur), la lentille ne travaille que dans une bande au bord de la pilule (0,6 du rayon, décalage vers l'intérieur qui s'éteint jusqu'au centre) — plus de dispersion arc-en-ciel ni de contour blanc dur : le bord est éclairé par une arête additive à deux lobes qui s'efface sur un fond clair, avec un reflet spéculaire discret. La teinte suit les courbes de tons mesurées (éclaircissement en clair, noir relevé et blanc comprimé en sombre) en gardant la couleur du fond, et l'ombre de la barre devient douce et discrète.
 - `2.3.2` — « Bordereau » — 22 décembre 2026 : le Liquid Glass redevient lisible. Le verre dépoli floute vraiment le contenu derrière la barre de navigation (noyau à 9 points) au lieu de le dédoubler, la lentille ne déforme plus que le bord de la pilule — le centre reste net et sans traînée —, le liseré chromatique devient discret et la teinte du thème remonte pour que la barre reste distincte du contenu. Le repli sur Android 12 reprend un voile plus présent et un flou plus doux.
 - `2.3.1` — « Drisse » — 22 décembre 2026 : le Liquid Glass de la barre de navigation se voit beaucoup plus. La lentille dévie davantage le contenu qui passe dessous, avec un flou plus léger, une teinte réduite et une dispersion chromatique plus marquée : la barre est plus transparente et laisse mieux deviner l'écran derrière elle. Le repli sur Android 12 s'éclaircit aussi (voile moins opaque, flou plus doux).
 - `2.3.0` — « Sceau » — 22 décembre 2026 : l'accueil se simplifie et la barre de navigation peut devenir du vrai verre liquide. Le bloc « Vie scolaire » quitte complètement la page d'accueil (les anciens ordres enregistrés sont nettoyés sans rien casser), la carte de moyenne n'affiche plus les deux capsules « Moyenne officielle/calculée » ni « Et si… », et le toucher des notes récentes est adouci : l'enfoncement est presque invisible et la fiche détaillée monte sans rebond. Un nouveau réglage « Liquid Glass » dans Réglages → Apparence (proposé à partir d'Android 12) transforme la barre de navigation flottante en lentille : sur Android 13+, un shader GPU (AGSL) déforme le contenu qui passe dessous comme à travers un verre bombé — décalage en lentille près des bords et des extrémités, légère dispersion chromatique, reflet spéculaire et teinte du thème pour rester lisible — au lieu d'un simple flou ; sur Android 12, la barre se contente d'un flou teinté. L'option est désactivée par défaut et enregistrée dans les préférences.
@@ -58,5 +59,6 @@ Trois entrées y étaient déjà prises par des versions publiées (`Carré` 2.0
 réserve promettait donc des noms déjà donnés. Un test vérifie désormais que
 chaque nom de la réserve est libre et unique.
 
-- `Épissure`
 - `Sabord`
+- `Écope`
+- `Moulinet`

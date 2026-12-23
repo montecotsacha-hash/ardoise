@@ -1,15 +1,15 @@
 {
-  "version": "2.3.2",
-  "codename": "Bordereau",
-  "versionCode": 49,
-  "bundle": "index-BffxTLfY.js",
+  "version": "2.3.3",
+  "codename": "Épissure",
+  "versionCode": 50,
+  "bundle": "index-BUfj-Pug.js",
   "assetCount": 11,
-  "assetsSha256": "49c0f4068f610de58b771be8a8bdcdde87b468102dc29329d827fceaa6f233b4",
+  "assetsSha256": "79d3aac473d5fbfb93ce094dcc216a4a5fe3fe00b0a8f309e23bd8b865753bde",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.2",
-    "versionCode": 49,
+    "versionName": "2.3.3",
+    "versionCode": 50,
     "size": 13356888,
-    "sha256": "17cd675742a8d07a32693fe49de50cc5ffbb30665efa53ccda4266caf16f1976"
+    "sha256": "d68205115d2d8dd6ed67238ae5d3b3843dbbb16fdbf1b0f0fe364bfed46bc9f0"
   }
 }

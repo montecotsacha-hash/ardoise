@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -263,11 +264,13 @@ private fun FloatingNavBar(
                     scaleY = barScale
                 }
                 .onGloballyPositioned { pillOrigin = it.positionInRoot() }
+                // Ombre douce et discrète, comme le verre d'iOS : le verre
+                // se détache par sa lumière (arête, teinte), pas par un halo.
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = 10.dp,
                     shape = CircleShape,
-                    ambientColor = scheme.primary.copy(alpha = 0.22f),
-                    spotColor = scheme.primary.copy(alpha = 0.26f),
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.18f),
                 )
                 .clip(CircleShape),
         ) {
