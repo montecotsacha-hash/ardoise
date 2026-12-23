@@ -1,15 +1,15 @@
 {
-  "version": "2.3.5",
-  "codename": "Écope",
-  "versionCode": 52,
-  "bundle": "index-DHX_YgM0.js",
+  "version": "2.3.6",
+  "codename": "Moulinet",
+  "versionCode": 53,
+  "bundle": "index-DyOmdgJC.js",
   "assetCount": 11,
-  "assetsSha256": "ead384e6504123614d01896d8699050e935958075619ebe82af10795e6792d88",
+  "assetsSha256": "2b26867b1d118b36bcf4e1ee716496cd3b3109e8cf5ff615c86da998d4197443",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.5",
-    "versionCode": 52,
+    "versionName": "2.3.6",
+    "versionCode": 53,
     "size": 13356888,
-    "sha256": "937d12f4af5a753e5cdddf2f043f38e30c414bff74443e208eafd72861e2ca92"
+    "sha256": "762756a68841bf3a491f250228a463ffa7848dabdca70240118200f3a44cfda1"
   }
 }

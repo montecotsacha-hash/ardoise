@@ -16,15 +16,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pronote.clay.notifications.LocalNotifications
+import com.pronote.clay.ui.components.ArdoiseLogo
 import com.pronote.clay.ui.components.UpdateSplashOverlay
-import com.pronote.clay.ui.components.clay
 import com.pronote.clay.ui.screens.LoginScreen
 import com.pronote.clay.ui.theme.AmbientBackdrop
 import com.pronote.clay.ui.theme.AppTheme
@@ -52,13 +52,24 @@ fun AppRoot(viewModel: HomeViewModel) {
     // s'anime pendant que l'application se recharge. On mémorise aussitôt la
     // version vue pour ne le montrer qu'une fois (et jamais sur une première
     // installation, où il n'y a pas de « nouvelle » version à fêter).
-    var updateSplash by remember { mutableStateOf(false) }
+    // `rememberSaveable` garde l'écran affiché si l'appareil tourne pendant
+    // l'animation.
+    var updateSplash by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val store = viewModel.container.preferences
         val current = viewModel.container.installedVersionCode
         val lastSeen = store.lastSeenVersionCode()
-        if (lastSeen > 0 && current > lastSeen && !animationsOff) updateSplash = true
+        if (lastSeen > 0 && current > lastSeen) updateSplash = true
         store.markVersionSeen(current)
+    }
+    val hasContent = state is HomeUiState.Success ||
+        state is HomeUiState.Offline ||
+        state is HomeUiState.SyncIssue ||
+        (state as? HomeUiState.Error)?.snapshot != null
+    val splashMessage = if (hasContent) {
+        "Ardoise actualise tes données…"
+    } else {
+        "Ardoise démarre…"
     }
 
     LaunchedEffect(event) {
@@ -121,6 +132,7 @@ fun AppRoot(viewModel: HomeViewModel) {
             if (updateSplash) {
                 UpdateSplashOverlay(
                     versionLabel = viewModel.container.installedVersionName,
+                    statusMessage = splashMessage,
                     onFinished = { updateSplash = false },
                 )
             }
@@ -135,11 +147,7 @@ private fun FullScreenLoader() {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier
-                    .size(46.dp)
-                    .clay(depth = 12.dp, tint = MaterialTheme.colorScheme.primary),
-            )
+            ArdoiseLogo(size = 46.dp, depth = 12.dp, iconSize = 22.dp)
             Column(Modifier.padding(top = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),

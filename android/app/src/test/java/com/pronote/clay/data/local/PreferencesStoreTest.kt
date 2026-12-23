@@ -45,6 +45,13 @@ class PreferencesStoreTest {
     }
 
     @Test
+    fun `the last seen version starts at zero and round-trips`() {
+        assertTrue(store.lastSeenVersionCode() == 0)
+        store.markVersionSeen(53)
+        assertTrue(store.lastSeenVersionCode() == 53)
+    }
+
+    @Test
     fun `saving the lock keeps the other preferences untouched`() {
         store.save(Preferences(autoSync = false, notifyNewGrades = false, biometricLock = true))
 

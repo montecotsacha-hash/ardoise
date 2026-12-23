@@ -76,6 +76,7 @@ import com.pronote.clay.data.remote.Diagnosis
 import com.pronote.clay.ui.components.ClayButton
 import com.pronote.clay.ui.components.ClayDivider
 import com.pronote.clay.ui.components.ClayErrorBox
+import com.pronote.clay.ui.components.ArdoiseLogo
 import com.pronote.clay.ui.components.ClayPill
 import com.pronote.clay.ui.components.ClayReveal
 import com.pronote.clay.ui.components.ClaySectionTitle
@@ -617,19 +618,7 @@ private fun SchoolResultRow(school: SchoolSuggestion, onClick: () -> Unit) {
 @Composable
 private fun LoginHeader() {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .size(64.dp)
-                .clay(depth = 14.dp, tint = MaterialTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.School,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(30.dp),
-            )
-        }
+        ArdoiseLogo(size = 64.dp, depth = 14.dp, iconSize = 30.dp)
         Spacer(Modifier.height(18.dp))
         Text("Ardoise", style = MaterialTheme.typography.headlineLarge)
         Text(

@@ -14,8 +14,8 @@ android {
         applicationId = "com.pronote.clay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 52
-        versionName = "2.3.5"
+        versionCode = 53
+        versionName = "2.3.6"
     }
 
     // Publication (Google Play et site) : la release est signée avec la clé

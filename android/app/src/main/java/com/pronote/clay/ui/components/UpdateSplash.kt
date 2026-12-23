@@ -89,6 +89,7 @@ fun ArdoiseLogo(
 @Composable
 fun UpdateSplashOverlay(
     versionLabel: String?,
+    statusMessage: String = "Ardoise actualise tes données…",
     onFinished: () -> Unit,
 ) {
     val reduceMotion = LocalReduceMotion.current
@@ -174,9 +175,11 @@ fun UpdateSplashOverlay(
                         }
                         .background(MaterialTheme.colorScheme.primary, CircleShape),
                 )
+                // La couche animée déborde de la tuile pour que son ombre
+                // d'argile ne soit pas coupée par la transformation.
                 Box(
                     Modifier
-                        .size(96.dp)
+                        .size(140.dp)
                         .graphicsLayer {
                             val e = entrance.value
                             scaleX = 0.55f + 0.45f * e
@@ -187,33 +190,35 @@ fun UpdateSplashOverlay(
                                 if (reduceMotion) 0f else sin(angle + 0.7f) * 4.dp.toPx()
                             alpha = e.coerceIn(0f, 1f)
                         },
+                    contentAlignment = Alignment.Center,
                 ) {
                     ArdoiseLogo(
-                        modifier = Modifier.align(Alignment.Center),
                         size = 96.dp,
                         depth = 18.dp,
                         iconSize = 46.dp,
                     )
                     // Reflet qui balaie la tuile, borné à sa forme.
-                    Box(
-                        Modifier
-                            .matchParentSize()
-                            .clip(shape),
-                    ) {
-                        Canvas(Modifier.matchParentSize()) {
-                            val w = size.width
-                            val cx = -w * 0.8f + sweep * (w * 2.6f)
-                            drawRect(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = 0f),
-                                        Color.White.copy(alpha = 0.34f),
-                                        Color.White.copy(alpha = 0f),
+                    if (!reduceMotion) {
+                        Box(
+                            Modifier
+                                .size(96.dp)
+                                .clip(shape),
+                        ) {
+                            Canvas(Modifier.matchParentSize()) {
+                                val w = size.width
+                                val cx = -w * 0.8f + sweep * (w * 2.6f)
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0f),
+                                            Color.White.copy(alpha = 0.34f),
+                                            Color.White.copy(alpha = 0f),
+                                        ),
+                                        start = Offset(cx - w * 0.35f, 0f),
+                                        end = Offset(cx + w * 0.35f, size.height),
                                     ),
-                                    start = Offset(cx - w * 0.35f, 0f),
-                                    end = Offset(cx + w * 0.35f, size.height),
-                                ),
-                            )
+                                )
+                            }
                         }
                     }
                 }
@@ -245,7 +250,7 @@ fun UpdateSplashOverlay(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "Ardoise actualise tes données…",
+                    statusMessage,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
