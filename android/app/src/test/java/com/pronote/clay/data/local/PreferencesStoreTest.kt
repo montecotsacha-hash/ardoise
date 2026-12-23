@@ -52,6 +52,13 @@ class PreferencesStoreTest {
     }
 
     @Test
+    fun `reduce motion round-trips`() {
+        assertFalse(store.load().reduceMotion)
+        store.save(Preferences(reduceMotion = true))
+        assertTrue(store.load().reduceMotion)
+    }
+
+    @Test
     fun `saving the lock keeps the other preferences untouched`() {
         store.save(Preferences(autoSync = false, notifyNewGrades = false, biometricLock = true))
 

@@ -227,7 +227,7 @@ object WidgetArt {
 
         val points = mutableListOf<Double>()
         val running = mutableListOf<Pair<Double, Double>>()
-        var lastBucket = ""
+        var lastBucket: String? = null
         for (grade in sorted) {
             running.add(AverageCalculator.normalizeGrade(grade) to grade.coefficient)
             val bucket = grade.date.take(7)
@@ -833,7 +833,9 @@ object WidgetArt {
             drawEmpty(canvas, c, d, p, "Ajoute une note pour calculer")
             return
         }
-        val target = 14.0
+        // Même cible par défaut que l'écran d'accueil : la plus proche de la moyenne.
+        val target = listOf(10.0, 12.0, 14.0, 16.0, 18.0)
+            .minByOrNull { kotlin.math.abs(it - average.value) } ?: 14.0
         val required = GradeTarget.required(average.value, weight, 1.0, target)
         val reached = required != null && GradeTarget.isAlreadyReached(required)
         val reachable = required != null && GradeTarget.isReachable(required)

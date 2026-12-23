@@ -6,6 +6,7 @@ import com.pronote.clay.core.PronoteResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.math.BigInteger
@@ -299,9 +300,15 @@ internal class PronoteSession private constructor(
      * l'ordre 1 est chiffré avec un IV zéro.
      */
     private fun post(requestName: String, data: JSONObject): JSONObject {
-        order += 2
-        val orderIV = if (order == 1) ByteArray(16) else realIV
-        val orderHex = aesEncryptHex(order.toString().toByteArray(Charsets.UTF_8), sessionKey, orderIV)
+        // Deux requêtes simultanées (emploi du temps + synchro) ne doivent
+        // jamais recevoir le même numéro d'ordre : PRONOTE y verrait une
+        // session invalide.
+        val orderNumber = synchronized(this) {
+            order += 2
+            order
+        }
+        val orderIV = if (orderNumber == 1) ByteArray(16) else realIV
+        val orderHex = aesEncryptHex(orderNumber.toString().toByteArray(Charsets.UTF_8), sessionKey, orderIV)
         val url = "$baseUrl/appelfonction/$accountKind/$sessionId/$orderHex"
 
         val modern = version2025OrLater()
@@ -338,14 +345,17 @@ internal class PronoteSession private constructor(
         }
 
         val raw = httpPostJson(url, envelope.toString())
-        if (raw.contains("La page a expir")) throw SessionExpiredError()
-        if (raw.contains("Votre adresse IP")) throw SuspendedIPError()
-        if (raw.contains("Vous avez d")) throw RateLimitedError()
-        if (raw.contains("La page dem") || raw.contains("Impossible d'a")) throw PageUnavailableError()
-        if (raw.contains("s refus")) throw AccessDeniedError()
+        // Le JSON est analysé d'abord : un texte légitime (commentaire de note
+        // « devoirs refusés »…) ne doit pas être pris pour une page d'erreur.
+        // Les phrases ci-dessous ne servent que si la réponse n'est pas du JSON.
         val outer = try {
             JSONObject(raw)
         } catch (error: Exception) {
+            if (raw.contains("La page a expir")) throw SessionExpiredError()
+            if (raw.contains("Votre adresse IP")) throw SuspendedIPError()
+            if (raw.contains("Vous avez d")) throw RateLimitedError()
+            if (raw.contains("La page dem") || raw.contains("Impossible d'a")) throw PageUnavailableError()
+            if (raw.contains("s refus")) throw AccessDeniedError()
             throw ConnectorProtocolError("Réponse non-JSON : ${raw.take(120)}", error)
         }
         outer.optJSONObject("Erreur")?.let { erreur ->
@@ -812,8 +822,13 @@ internal fun parseSnapshotResponse(
         }
     }
 
+    // Pronote renvoie normalement { "V": [...] }, mais certains serveurs
+    // exposent directement le tableau : accepter les deux formes.
+    fun JSONObject.listField(name: String): JSONArray? =
+        optJSONArray(name) ?: optJSONObject(name)?.optJSONArray("V")
+
     val grades = mutableListOf<PronoteGradeDto>()
-    response.optJSONObject("listeDevoirs")?.optJSONArray("V")?.let { list ->
+    response.listField("listeDevoirs")?.let { list ->
         for (i in 0 until list.length()) {
             val devoir = list.optJSONObject(i) ?: continue
             val service = devoir.optJSONObject("service")?.optJSONObject("V") ?: continue
@@ -846,7 +861,7 @@ internal fun parseSnapshotResponse(
     }
 
     val averages = mutableListOf<PronoteSubjectAverageDto>()
-    response.optJSONObject("listeServices")?.optJSONArray("V")?.let { list ->
+    response.listField("listeServices")?.let { list ->
         for (i in 0 until list.length()) {
             val service = list.optJSONObject(i) ?: continue
             val matiere = service.optJSONObject("Matiere")?.optJSONObject("V")

@@ -5,7 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.pronote.clay.PronoteApp
 import com.pronote.clay.core.Logger
-import com.pronote.clay.core.PronoteResult
+import com.pronote.clay.core.PronoteError
 import com.pronote.clay.notifications.LocalNotifications
 
 /**
@@ -34,16 +34,10 @@ class SyncWorker(
             return androidx.work.ListenableWorker.Result.success()
         }
 
-        when (val restored = container.refreshSession.execute(accountId)) {
-            is PronoteResult.Failure -> {
-                // La cause est journalisée telle quelle : « trop de tentatives »
-                // n'a rien à voir avec un serveur injoignable.
-                Logger.warn("Background sync skipped: ${restored.error.userMessage}")
-                return androidx.work.ListenableWorker.Result.retry()
-            }
-            is PronoteResult.Success -> Unit
-        }
-
+        // Pas de reconnexion préalable : SyncManager ne se reconnecte que si la
+        // synchro échoue vraiment, et une seule fois. Restaurer la session ici
+        // relisait tout l'instantané puis le synchro le relisait encore, et
+        // chaque essai comptait comme une connexion de plus pour Pronote.
         val result = container.syncManager.sync(accountId)
         if (result.ok) {
             val preferences = container.preferences.load()
@@ -96,7 +90,11 @@ class SyncWorker(
             }
         }
 
-        return if (result.ok || result.skipped != null) {
+        val permanent = result.errorType is PronoteError.InvalidCredentials ||
+            result.errorType is PronoteError.CaptchaRequired ||
+            result.errorType is PronoteError.InvalidPronoteUrl ||
+            result.errorType is PronoteError.TooManyAttempts
+        return if (result.ok || result.skipped != null || permanent) {
             androidx.work.ListenableWorker.Result.success()
         } else {
             androidx.work.ListenableWorker.Result.retry()

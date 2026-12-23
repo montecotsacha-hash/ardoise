@@ -55,6 +55,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.security.MessageDigest
 
 /** MIME des APK : Android ouvre l'installateur sur ce type, pas sur un lien web. */
 private const val APK_MIME = "application/vnd.android.package-archive"
@@ -159,6 +160,15 @@ class ApkDownloader(
                             state = ApkUpdateState.Failed("L'APK téléchargé est introuvable.")
                             return
                         }
+                        // Intégrité : l'APK doit correspondre à l'empreinte
+                        // publiée dans le manifeste avant d'ouvrir l'installateur.
+                        val expected = lastInfo?.sha256?.trim()?.lowercase().orEmpty()
+                        if (expected.isNotEmpty() && sha256Of(file) != expected) {
+                            state = ApkUpdateState.Failed(
+                                "L'APK téléchargé ne correspond pas à la version publiée.",
+                            )
+                            return
+                        }
                         pendingFile = file
                         state = ApkUpdateState.Downloading(1f)
                         install(file)
@@ -184,6 +194,19 @@ class ApkDownloader(
         } else {
             null
         }
+    }.getOrNull()
+
+    private fun sha256Of(file: File): String? = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
     }.getOrNull()
 
     fun install(file: File? = null) {
@@ -245,6 +268,9 @@ class ApkDownloader(
  */
 @Composable
 fun rememberApkDownloader(): ApkDownloader {
+    // Point d'injection des tests : sans lui, un test touchait le vrai
+    // DownloadManager du système.
+    LocalApkDownloaderOverride.current?.let { return it }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val downloader = remember(context) {

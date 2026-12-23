@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -355,7 +356,9 @@ private fun NavTab(
         modifier = modifier
             .height(NavBarHeight)
             .clip(CircleShape)
-            .clickable(
+            // `selectable` porte l'état « onglet actif » que TalkBack annonce.
+            .selectable(
+                selected = selected,
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Tab,
@@ -367,7 +370,8 @@ private fun NavTab(
     ) {
         Icon(
             item.icon,
-            contentDescription = item.label,
+            // Le libellé visible porte déjà le nom de l'onglet sélectionné.
+            contentDescription = if (selected) null else item.label,
             modifier = Modifier
                 .size(21.dp)
                 .graphicsLayer {

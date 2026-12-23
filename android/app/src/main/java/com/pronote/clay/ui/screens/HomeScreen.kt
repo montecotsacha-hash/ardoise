@@ -1468,9 +1468,15 @@ private fun GradeDetailSheet(
     subjectAverage: com.pronote.clay.domain.SubjectAverage?,
     onDismiss: () -> Unit,
 ) {
-    // La note reste affichée le temps de l'animation de sortie.
-    var shown by remember { mutableStateOf<Pair<Grade, Subject?>?>(null) }
-    LaunchedEffect(grade) { if (grade != null) shown = grade to subject }
+    // La note, sa matière et sa moyenne restent affichées le temps de
+    // l'animation de sortie : sinon la ligne « Moyenne de la matière »
+    // disparaissait avant même que le panneau ait fini de descendre.
+    var shown by remember {
+        mutableStateOf<Triple<Grade, Subject?, com.pronote.clay.domain.SubjectAverage?>?>(null)
+    }
+    LaunchedEffect(grade, subject, subjectAverage) {
+        if (grade != null) shown = Triple(grade, subject, subjectAverage)
+    }
 
     AnimatedVisibility(
         visible = grade != null,
@@ -1495,11 +1501,11 @@ private fun GradeDetailSheet(
                         onClick = onDismiss,
                     ),
             )
-            shown?.let { (current, currentSubject) ->
+            shown?.let { (current, currentSubject, currentAverage) ->
                 GradeDetailCard(
                     grade = current,
                     subject = currentSubject,
-                    subjectAverage = subjectAverage,
+                    subjectAverage = currentAverage,
                     onDismiss = onDismiss,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )

@@ -514,7 +514,7 @@ class PronoteRepositoryImpl(
 
         val points = mutableListOf<HistoryPoint>()
         val running = mutableListOf<com.pronote.clay.domain.Grade>()
-        var lastBucket = ""
+        var lastBucket: String? = null
 
         for (grade in sorted) {
             running.add(grade)

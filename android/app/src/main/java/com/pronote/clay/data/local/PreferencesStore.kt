@@ -19,6 +19,7 @@ class PreferencesStore(context: Context) {
         dynamicColor = prefs.getBoolean("dynamicColor", true),
         biometricLock = prefs.getBoolean("biometricLock", false),
         liquidGlass = prefs.getBoolean("liquidGlass", false),
+        reduceMotion = prefs.getBoolean("reduceMotion", false),
         displayName = prefs.getString("displayName", null)?.takeIf { it.isNotBlank() },
         homeBlocks = prefs.getString("homeBlocks", null)
             ?.split(",")
@@ -35,6 +36,7 @@ class PreferencesStore(context: Context) {
             .putBoolean("dynamicColor", preferences.dynamicColor)
             .putBoolean("biometricLock", preferences.biometricLock)
             .putBoolean("liquidGlass", preferences.liquidGlass)
+            .putBoolean("reduceMotion", preferences.reduceMotion)
             .putString("displayName", preferences.displayName?.takeIf { it.isNotBlank() })
             .putString("homeBlocks", preferences.homeBlocks.joinToString(","))
             .apply {

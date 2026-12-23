@@ -30,8 +30,14 @@ class SchoolDirectory(
     private val timeoutMs: Int = 15_000,
 ) {
 
-    /** Clé = ville repliée (`SchoolSearch.fold`), valeur = établissements. */
-    private val memory = java.util.concurrent.ConcurrentHashMap<String, List<SchoolSuggestion>>()
+    /**
+     * Clé = ville repliée (`SchoolSearch.fold`), valeur = établissements.
+     * Ordre d'insertion conservé : les entrées les plus récentes sont à la fin,
+     * ce qui permet de chasser vraiment la plus ancienne. Accès protégés, car
+     * `cached` est lu depuis le fil principal pendant que la recherche écrit.
+     */
+    private val memory = LinkedHashMap<String, List<SchoolSuggestion>>()
+    private val lock = Any()
 
     init {
         loadPersisted()
@@ -39,7 +45,7 @@ class SchoolDirectory(
 
     /** Établissements déjà connus pour cette ville (vide si jamais cherchée). */
     fun cached(city: String): List<SchoolSuggestion> =
-        memory[SchoolSearch.fold(city)].orEmpty()
+        synchronized(lock) { memory[SchoolSearch.fold(city)] }.orEmpty()
 
     suspend fun search(city: String): PronoteResult<List<SchoolSuggestion>> =
         withContext(Dispatchers.IO) {
@@ -86,7 +92,16 @@ class SchoolDirectory(
 
     private fun remember(query: String, schools: List<SchoolSuggestion>) {
         if (schools.isEmpty()) return
-        memory[SchoolSearch.fold(query)] = schools
+        val key = SchoolSearch.fold(query)
+        synchronized(lock) {
+            // Réinsère en fin de liste : la ville vient d'être cherchée.
+            memory.remove(key)
+            memory[key] = schools
+            while (memory.size > MAX_CACHED_CITIES) {
+                val oldest = memory.keys.firstOrNull() ?: break
+                memory.remove(oldest)
+            }
+        }
         persist()
     }
 
@@ -94,9 +109,10 @@ class SchoolDirectory(
         val file = cacheFile ?: return
         runCatching {
             val root = JSONObject()
-            // Les huit dernières villes suffisent : au-delà, on chasse la plus
-            // ancienne pour que le fichier reste minuscule.
-            memory.entries.toList().takeLast(MAX_CACHED_CITIES).forEach { (key, schools) ->
+            // Les huit dernières villes suffisent : au-delà, la plus ancienne
+            // est déjà chassée de la mémoire, pour que le fichier reste minuscule.
+            val entries = synchronized(lock) { memory.entries.toList() }
+            entries.forEach { (key, schools) ->
                 root.put(
                     key,
                     JSONArray().apply {
@@ -136,7 +152,9 @@ class SchoolDirectory(
                         postalCode = item.optString("p").takeIf { it.isNotBlank() },
                     )
                 }
-                if (schools.isNotEmpty()) memory[key] = schools
+                if (schools.isNotEmpty()) {
+                    synchronized(lock) { memory[key] = schools }
+                }
             }
         }.onFailure {
             // Un cache illisible n'est pas une erreur : on repart d'une liste vide.

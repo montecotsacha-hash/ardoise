@@ -64,17 +64,21 @@ class SyncManager(
             return SyncResult(ok = false, skipped = SkipReason.OFFLINE)
         }
 
-        if (mutex.isLocked) {
+        // Verrou pris avant de lire la garde « récent » : deux appels
+        // simultanés ne peuvent plus passer tous les deux avant le mutex.
+        if (!mutex.tryLock()) {
             Logger.info("Sync skipped: already running")
             return SyncResult(ok = false, skipped = SkipReason.BUSY)
         }
-
-        if (!force && System.currentTimeMillis() - lastSyncAt < MIN_SYNC_INTERVAL_MS) {
-            Logger.info("Sync skipped: recent")
-            return SyncResult(ok = false, skipped = SkipReason.RECENT)
+        try {
+            if (!force && System.currentTimeMillis() - lastSyncAt < MIN_SYNC_INTERVAL_MS) {
+                Logger.info("Sync skipped: recent")
+                return SyncResult(ok = false, skipped = SkipReason.RECENT)
+            }
+            return run(accountId, force)
+        } finally {
+            mutex.unlock()
         }
-
-        return mutex.withLock { run(accountId, force) }
     }
 
     private suspend fun run(accountId: String, force: Boolean): SyncResult {

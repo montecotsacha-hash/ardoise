@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -323,6 +324,8 @@ private fun SchoolPickerDialog(
     // Filtre local par nom : la liste d'une ville compte parfois trente
     // établissements, taper « jouvence » va plus vite que de la parcourir.
     var nameFilter by remember { mutableStateOf("") }
+    // Une nouvelle ville repart sans le filtre de l'ancienne recherche.
+    LaunchedEffect(state.query) { nameFilter = "" }
     val context = LocalContext.current
     var scanFailed by remember { mutableStateOf(false) }
 

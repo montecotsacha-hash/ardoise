@@ -149,7 +149,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean(KEY_UNLOCKED, !locked.value)
+        // Seule une rotation/recréation de configuration garde l'app
+        // déverrouillée : après une mort du processus en arrière-plan, le même
+        // état sauvegardé ne doit pas rouvrir l'app sans biométrie.
+        outState.putBoolean(KEY_UNLOCKED, isChangingConfigurations && !locked.value)
         super.onSaveInstanceState(outState)
     }
 

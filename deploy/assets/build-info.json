@@ -1,15 +1,15 @@
 {
-  "version": "2.3.6",
-  "codename": "Moulinet",
-  "versionCode": 53,
-  "bundle": "index-DyOmdgJC.js",
+  "version": "2.3.7",
+  "codename": "Poulie",
+  "versionCode": 54,
+  "bundle": "index-CLTYg3px.js",
   "assetCount": 11,
-  "assetsSha256": "2b26867b1d118b36bcf4e1ee716496cd3b3109e8cf5ff615c86da998d4197443",
+  "assetsSha256": "eac141b8f331a5f7e6982ba4497c0fe70be28c35cd11719146bf88866d54ca4c",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.6",
-    "versionCode": 53,
-    "size": 13356888,
-    "sha256": "c02c3ab0ff52cfd938813415b97b638b6393ef042218c49ed9cb65897e41e6f6"
+    "versionName": "2.3.7",
+    "versionCode": 54,
+    "size": 13373272,
+    "sha256": "de2650d3bc7a38a1c6e03360e306c386092fe5d85705e1265ff2888107874c39"
   }
 }

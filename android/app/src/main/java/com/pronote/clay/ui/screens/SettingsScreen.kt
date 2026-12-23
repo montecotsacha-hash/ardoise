@@ -46,7 +46,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import com.pronote.clay.ui.BiometricGate
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -642,8 +644,10 @@ private fun AppearanceCard(viewModel: HomeViewModel) {
             OutlinedTextField(
                 value = preferences.displayName.orEmpty(),
                 onValueChange = {
+                    // Pas de trim à chaque frappe : sinon l'espace entre deux
+                    // prénoms disparaîtrait au moment où on le tape.
                     viewModel.updatePreferences(
-                        preferences.copy(displayName = it.trim().ifBlank { null }),
+                        preferences.copy(displayName = it.ifBlank { null }),
                     )
                 },
                 label = { Text("Prénom à afficher") },
@@ -660,16 +664,23 @@ private fun AppearanceCard(viewModel: HomeViewModel) {
 @Composable
 private fun SecurityCard(viewModel: HomeViewModel) {
     val preferences by viewModel.preferences.collectAsState()
+    val context = LocalContext.current
+    val deviceSecure = remember { BiometricGate.isDeviceSecure(context) }
 
     ClaySurface(modifier = Modifier.fillMaxWidth(), depth = 10.dp) {
         Column(Modifier.padding(18.dp)) {
             Section("Sécurité")
             ClaySettingRow(
                 title = "Verrouillage biométrique",
-                description = "Empreinte, visage ou code de l'appareil à chaque ouverture de l'app. Nécessite un verrou d'appareil configuré.",
+                description = if (deviceSecure) {
+                    "Empreinte, visage ou code de l'appareil à chaque ouverture de l'app."
+                } else {
+                    "Aucun verrou d'appareil configuré : active un code, un schéma ou une empreinte dans Android pour utiliser ce verrouillage."
+                },
             ) {
                 Switch(
-                    checked = preferences.biometricLock,
+                    checked = preferences.biometricLock && deviceSecure,
+                    enabled = deviceSecure,
                     onCheckedChange = {
                         viewModel.updatePreferences(preferences.copy(biometricLock = it))
                     },
@@ -697,10 +708,11 @@ private fun BackupCard(viewModel: HomeViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf<BackupDialog?>(null) }
-    var passphrase by remember { mutableStateOf("") }
+    var passphrase by rememberSaveable { mutableStateOf("") }
     // La phrase d'export attend le retour du sélecteur de fichiers : le
-    // dialogue est déjà fermé quand le fichier est réellement écrit.
-    var exportPhrase by remember { mutableStateOf("") }
+    // dialogue est déjà fermé quand le fichier est réellement écrit, et une
+    // rotation pendant le sélecteur ne doit pas la perdre.
+    var exportPhrase by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -708,7 +720,11 @@ private fun BackupCard(viewModel: HomeViewModel) {
     fun report(error: Throwable?) {
         busy = false
         failed = error != null
-        feedback = error?.message ?: "Sauvegarde terminée."
+        feedback = if (error == null) {
+            "Sauvegarde terminée."
+        } else {
+            error.message ?: "Sauvegarde impossible."
+        }
     }
 
     val createFile = rememberLauncherForActivityResult(
@@ -998,9 +1014,9 @@ private fun PrivacyNote(viewModel: HomeViewModel) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Tes identifiants sont chiffrés par le Keystore Android et ne " +
-                "quittent jamais cet appareil. Aucune donnée scolaire n'est " +
-                "envoyée à un serveur tiers.",
+            "Tes identifiants sont chiffrés par le Keystore Android et ne sont " +
+                "envoyés qu'au serveur Pronote de ton établissement. Aucune donnée " +
+                "scolaire n'est envoyée à un serveur tiers.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

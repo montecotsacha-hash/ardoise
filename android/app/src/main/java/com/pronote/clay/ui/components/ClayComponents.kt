@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.text.font.FontWeight
 import com.pronote.clay.ui.theme.LocalFrosted
+import com.pronote.clay.ui.theme.luminanceIsDark
 import com.pronote.clay.ui.theme.LocalReduceMotion
 import com.pronote.clay.ui.theme.frosted
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -150,7 +151,9 @@ fun ClaySurface(
     // voyaient à peine. La teinte dérive maintenant du primaire du thème, donc
     // elle suit aussi Material You.
     val scheme = MaterialTheme.colorScheme
-    val dark = isSystemInDarkTheme()
+    // Le ton suit le thème de l'app (qui peut être forcé en clair ou sombre),
+    // pas seulement le mode nuit du système.
+    val dark = scheme.background.luminanceIsDark()
     val container = tint ?: cardContainer(scheme, dark)
     Box(
         modifier = modifier
@@ -304,7 +307,11 @@ fun ClayButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed && enabled) 0.97f else 1f, label = "button-press")
+    val reduceMotion = LocalReduceMotion.current
+    val scale by animateFloatAsState(
+        if (pressed && enabled && !reduceMotion) 0.97f else 1f,
+        label = "button-press",
+    )
 
     // Filled button on the primary CTA: opaque by design, never glass.
     val fill = if (enabled) tint else MaterialTheme.colorScheme.surfaceContainerHighest

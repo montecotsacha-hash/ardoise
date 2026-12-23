@@ -6,6 +6,7 @@ import com.pronote.clay.AppContainer
 import com.pronote.clay.core.Logger
 import com.pronote.clay.core.PronoteResult
 import com.pronote.clay.domain.TimetableLesson
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,6 +62,9 @@ class TimetableViewModel(
 
     private var weekStart: LocalDate = mondayOf(LocalDate.now())
 
+    /** Chargement en cours : un changement de semaine rapide annule l'ancien. */
+    private var loadJob: Job? = null
+
     init {
         loadWeek(weekStart)
     }
@@ -98,13 +102,18 @@ class TimetableViewModel(
         weekStart = start
         _state.value = TimetableUiState.Loading
         val accountId = activeAccountId() ?: run {
+            loadJob?.cancel()
             _state.value = TimetableUiState.Error("Aucun compte connecté.")
             return
         }
 
-        viewModelScope.launch {
+        // Une seule requête à la fois : la réponse d'une semaine abandonnée ne
+        // doit jamais écraser la semaine affichée.
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             when (val result = loadTimetable(accountId, start.toString())) {
                 is PronoteResult.Success -> {
+                    if (start != weekStart) return@launch
                     _state.value = TimetableUiState.Ready(
                         weekStart = start,
                         lessons = result.value,
@@ -113,6 +122,7 @@ class TimetableViewModel(
                     if (start == mondayOf(LocalDate.now())) onLessonsLoaded()
                 }
                 is PronoteResult.Failure -> {
+                    if (start != weekStart) return@launch
                     Logger.warn("Timetable load failed")
                     _state.value = TimetableUiState.Error(
                         listOfNotNull(

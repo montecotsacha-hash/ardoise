@@ -45,7 +45,7 @@ class LocalDataSource(context: Context) {
      */
     private fun healGeneralAverage(snapshot: SchoolSnapshot): SchoolSnapshot {
         if (snapshot.generalAverage != null) return snapshot
-        val usableAverages = snapshot.subjectAverages.filter { it.value > 0.0 }
+        val usableAverages = snapshot.subjectAverages.filter { it.value.isFinite() }
         val fromSubjects = if (usableAverages.isEmpty()) {
             null
         } else {
@@ -93,7 +93,11 @@ class LocalDataSource(context: Context) {
     fun loadSnapshots(accountId: String): List<SchoolSnapshot> {
         val prefix = "snapshot.$accountId"
         return prefs.all.entries
-            .filter { (key, value) -> key.startsWith(prefix) && value is String }
+            .filter { (key, value) ->
+                // Même frontière que clearAccount : le compte « a » ne doit pas
+                // avaler les instantanés du compte « ab ».
+                (key == prefix || key.startsWith("$prefix.")) && value is String
+            }
             .mapNotNull { (_, value) ->
                 runCatching { decodeSnapshot(JSONObject(value as String)) }.getOrNull()
             }

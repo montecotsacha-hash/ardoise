@@ -190,6 +190,9 @@ class HomeViewModel(
         )
         viewModelScope.launch {
             val result = container.schoolDirectory.search(query)
+            // La ville tapée a changé pendant la requête : ce résultat est
+            // périmé et ne doit pas effacer le texte en cours de saisie.
+            if (SchoolSearch.normalizeQuery(_schoolPicker.value.query) != query) return@launch
             _schoolPicker.value = when (result) {
                 is PronoteResult.Success -> SchoolPickerState(
                     query = query,
@@ -262,20 +265,28 @@ class HomeViewModel(
             _state.value = if (wasSuccess != null) wasSuccess.copy(refreshing = true) else HomeUiState.Loading
             when (val result = container.loadPeriod.execute(accountId, periodId)) {
                 is PronoteResult.Success -> {
+                    // Un autre trimestre a été choisi entre-temps : sa réponse
+                    // est la seule qui doit s'afficher.
+                    if (_selectedPeriod.value != periodId) return@launch
                     _state.value = buildSuccess(result.value, refreshing = false)
                     refreshPeriods(accountId)
                 }
                 is PronoteResult.Failure -> {
+                    if (_selectedPeriod.value != periodId) return@launch
                     // On garde l'écran utilisable et on le dit ; le cache du
                     // trimestre DEMANDÉ reste affiché s'il existe. Lire le cache
                     // générique affichait la moyenne du trimestre précédent sous
                     // le nouveau libellé : elle semblait ne jamais bouger.
                     val cached = container.getCachedData.execute(accountId, periodId)
-                    _state.value = if (cached != null) {
+                    // Sans cache pour ce trimestre, on garde l'instantané déjà
+                    // affiché : renvoyer un Error sans données rouvrait l'écran
+                    // de connexion alors que la session était valide.
+                    val fallback = cached ?: container.currentSnapshot(accountId)
+                    _state.value = if (fallback != null) {
                         HomeUiState.SyncIssue(
-                            snapshot = cached,
-                            average = container.calculateGeneralAverage.execute(cached),
-                            subjects = container.getSubjectRows.execute(cached),
+                            snapshot = fallback,
+                            average = container.calculateGeneralAverage.execute(fallback),
+                            subjects = container.getSubjectRows.execute(fallback),
                             message = result.error.userMessage,
                             hint = result.error.hint,
                             sessionExpired = isSessionProblem(result.error),
@@ -339,7 +350,15 @@ class HomeViewModel(
         viewModelScope.launch {
             container.networkMonitor.online.collect { isOnline ->
                 _online.value = isOnline
-                applyCurrentState(isOnline)
+                // Un bandeau de session expirée ou une erreur ne doit pas
+                // disparaître sur un simple changement de réseau ; une synchro
+                // en cours garde son indicateur.
+                val current = _state.value
+                if (current !is HomeUiState.SyncIssue && current !is HomeUiState.Error) {
+                    val wasRefreshing = (current as? HomeUiState.Success)?.refreshing == true
+                    applyCurrentState(isOnline)
+                    if (wasRefreshing && isOnline) setRefreshing(true)
+                }
             }
         }
         loadFromCacheThenRefresh()
@@ -757,6 +776,7 @@ class HomeViewModel(
             refreshPeriods(null)
             _pickedSchool.value = null
             _schoolPicker.value = SchoolPickerState()
+            _loginDraft.value = LoginDraft()
             _state.value = HomeUiState.Unauthenticated
             onDone()
         }
@@ -772,6 +792,10 @@ class HomeViewModel(
             // l'écran d'accueil après la suppression.
             container.refreshWidgets()
             _preferences.value = container.preferences.load()
+            _homeBlocks.value = HomeBlocks.normalize(emptyList())
+            _loginDraft.value = LoginDraft()
+            _pickedSchool.value = null
+            _schoolPicker.value = SchoolPickerState()
             sessionValid = false
             refreshPeriods(null)
             _state.value = HomeUiState.Unauthenticated
