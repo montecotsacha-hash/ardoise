@@ -76,23 +76,31 @@ fun ArdoiseLogo(
             .clay(depth = depth, shape = shape, tint = MaterialTheme.colorScheme.primary),
         contentAlignment = Alignment.Center,
     ) {
-        // Le vrai logo Ardoise : trois barres montantes, l'escalier de
-        // l'icône de l'application (et non l'icône « école » générique).
-        Canvas(Modifier.size(iconSize * 1.75f)) {
-            val w = this.size.width
-            val h = this.size.height
-            val barW = w * 0.23f
-            val gap = w * 0.10f
-            val startX = w * 0.085f
-            val bottom = h * 0.94f
-            val heights = floatArrayOf(0.34f, 0.56f, 0.80f)
-            heights.forEachIndexed { index, fraction ->
-                val top = bottom - h * fraction
+        // Dessin exact de `public/icon.svg` et de l'icône Android : halo clair
+        // et escalier plein de trois barres qui se touchent (33,5→74,5 en x,
+        // 32→78 en y sur une planche de 108).
+        Canvas(Modifier.matchParentSize()) {
+            val s = this.size.width
+            val u = s / 108f
+            drawCircle(
+                color = Color.White.copy(alpha = 0.18f),
+                radius = 28f * u,
+                center = Offset(s / 2f, s / 2f),
+            )
+            val originX = 33.5f * u
+            val originY = 32f * u
+            // (décalage x, haut y) de chaque barre, même largeur et même bas.
+            val bars = listOf(
+                Triple(0f, 28f, 18f),
+                Triple(11.5f, 14f, 18f),
+                Triple(23f, 0f, 18f),
+            )
+            bars.forEach { (dx, top, width) ->
                 drawRoundRect(
                     color = Color.White,
-                    topLeft = Offset(startX + index * (barW + gap), top),
-                    size = Size(barW, bottom - top),
-                    cornerRadius = CornerRadius(barW * 0.30f),
+                    topLeft = Offset(originX + dx * u, originY + top * u),
+                    size = Size(width * u, (46f - top) * u),
+                    cornerRadius = CornerRadius(4.5f * u),
                 )
             }
         }

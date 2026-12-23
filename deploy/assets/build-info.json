@@ -1,15 +1,15 @@
 {
-  "version": "2.3.11",
-  "codename": "Bordage",
-  "versionCode": 58,
-  "bundle": "index-Drk5n9zb.js",
+  "version": "2.3.12",
+  "codename": "Galoche",
+  "versionCode": 59,
+  "bundle": "index-BvRNZAG0.js",
   "assetCount": 11,
-  "assetsSha256": "6ffe528fe71368bc4b0559ea592647ba13a7807f23036b31702273d1f062e7ad",
+  "assetsSha256": "e755ea6d4e4f4e3773ec536ede5f6d8b0582c0e422dbf1b6e4a402b6e31656f5",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.11",
-    "versionCode": 58,
+    "versionName": "2.3.12",
+    "versionCode": 59,
     "size": 13373276,
-    "sha256": "03a6d9aea39f8e5d67f73a5724694eb558ee640d1bbd1c2652b1edf8d06e441a"
+    "sha256": "a83842753e61e3fcfe66775abf98665a70f95881133c27cde340eb81a849c710"
   }
 }
