@@ -20,17 +20,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.pronote.clay.ui.theme.luminanceIsDark
+import kotlin.math.ceil
 
 /**
  * Shader AGSL de la barre « Liquid Glass ».
@@ -41,9 +43,10 @@ import com.pronote.clay.ui.theme.luminanceIsDark
  *  - la lentille ne travaille que dans une bande au bord (0,6 du rayon de la
  *    pilule) : l'échantillon est tiré vers l'intérieur, fort au bord puis
  *    décroissant jusqu'à zéro — le centre reste plat et net ;
- *  - la teinte suit la courbe de tons mesurée : en clair le verre éclaircit
- *    (132 + 0,476 × niveau), en sombre il relève le noir et comprime le blanc
- *    (32 + 0,6 × niveau), en gardant la couleur du fond ;
+ *  - la teinte suit des courbes de tons inspirées des mesures d'iOS : en clair
+ *    le verre éclaircit (≈ 132 + 0,476 × niveau), en sombre il relève le noir
+ *    et comprime le blanc (≈ 32 + 0,6 × niveau), en gardant la couleur du fond,
+ *    avec une plage légèrement resserrée pour garder les libellés lisibles ;
  *  - le bord est éclairé par une arête additive qui s'éteint en quelques
  *    pixels (deux lobes à +45° et −135°), sans contour blanc dur ni
  *    dispersion arc-en-ciel.
@@ -51,39 +54,36 @@ import com.pronote.clay.ui.theme.luminanceIsDark
 internal const val LiquidGlassAgsL = """
 uniform shader content;
 uniform float2 size;
+uniform float2 offset;
 uniform float3 tint;
 uniform float tintAmount;
 uniform float dark;
 uniform float refraction;
 
-// Flou fin à 9 points : garde la forme du contenu sous le verre.
-float4 fineBlur(float2 p, float radius) {
-    float d = radius * 0.7071;
-    float4 acc = float4(content.eval(p)) * 0.24;
-    acc += (float4(content.eval(p + float2(radius, 0.0))) + float4(content.eval(p - float2(radius, 0.0))) +
-            float4(content.eval(p + float2(0.0, radius))) + float4(content.eval(p - float2(0.0, radius)))) * 0.12;
-    acc += (float4(content.eval(p + float2(d, d))) + float4(content.eval(p + float2(-d, d))) +
-            float4(content.eval(p + float2(d, -d))) + float4(content.eval(p + float2(-d, -d)))) * 0.07;
-    return acc;
+// La couche est plus grande que la pilule de [offset] pixels de chaque côté :
+// les flous peuvent ainsi échantillonner hors de la pilule sans lire le vide.
+float4 sampleAt(float2 p) {
+    return float4(content.eval(p + offset));
 }
 
-// Flou large à 9 points : ne garde que la couleur et la lumière du fond.
-float4 wideBlur(float2 p, float radius) {
+// Noyau de flou à 9 points (centre, croix, diagonales), pondéré par l'appelant.
+float4 blur9(float2 p, float radius, float center, float axis, float diag) {
     float d = radius * 0.7071;
-    float4 acc = float4(content.eval(p)) * 0.20;
-    acc += (float4(content.eval(p + float2(radius, 0.0))) + float4(content.eval(p - float2(radius, 0.0))) +
-            float4(content.eval(p + float2(0.0, radius))) + float4(content.eval(p - float2(0.0, radius)))) * 0.11;
-    acc += (float4(content.eval(p + float2(d, d))) + float4(content.eval(p + float2(-d, d))) +
-            float4(content.eval(p + float2(d, -d))) + float4(content.eval(p + float2(-d, -d)))) * 0.09;
+    float4 acc = sampleAt(p) * center;
+    acc += (sampleAt(p + float2(radius, 0.0)) + sampleAt(p - float2(radius, 0.0)) +
+            sampleAt(p + float2(0.0, radius)) + sampleAt(p - float2(0.0, radius))) * axis;
+    acc += (sampleAt(p + float2(d, d)) + sampleAt(p + float2(-d, d)) +
+            sampleAt(p + float2(d, -d)) + sampleAt(p + float2(-d, -d))) * diag;
     return acc;
 }
 
 half4 main(float2 coord) {
+    float2 local = coord - offset;
     float h = size.y;
     float r = h * 0.5;
-    float cx = clamp(coord.x, r, max(r, size.x - r));
+    float cx = clamp(local.x, r, max(r, size.x - r));
     float2 nearest = float2(cx, r);
-    float2 delta = coord - nearest;
+    float2 delta = local - nearest;
     float dist = length(delta);
     float2 normal = dist > 0.0001 ? delta / dist : float2(0.0);
     float depth = max(r - dist, 0.0);
@@ -93,12 +93,12 @@ half4 main(float2 coord) {
     float u = 1.0 - clamp(depth / band, 0.0, 1.0);
     float fall = u * u;
     // Décalage vers l'intérieur de la pilule : maximum au bord, nul au centre.
-    float dip = min(band * refraction * fall, depth + band * 0.5);
-    float2 base = coord - normal * dip;
+    float dip = band * refraction * fall;
+    float2 base = local - normal * dip;
 
     // Verre dépoli : flou fin (forme) + flou large (couleur), mélangés.
-    float4 fine = fineBlur(base, h * 0.085);
-    float4 wide = wideBlur(base, h * 0.22);
+    float4 fine = blur9(base, h * 0.085, 0.24, 0.12, 0.07);
+    float4 wide = blur9(base, h * 0.22, 0.20, 0.11, 0.09);
     float3 col = mix(fine.rgb, wide.rgb, 0.52);
 
     // La couleur du fond est conservée, un peu ravivée en sombre.
@@ -109,10 +109,10 @@ half4 main(float2 coord) {
     // Légère teinte du thème.
     col = mix(col, tint, tintAmount);
 
-    // Courbe de tons mesurée : clair 132 + 0,476 × niveau ; sombre
-    // relève le noir (32) et comprime le blanc (185).
-    float3 lightTone = 0.56 + 0.42 * col;
-    float3 darkTone = 0.12 + 0.52 * col;
+    // Courbes de tons inspirées des mesures d'iOS (clair 132 + 0,476 × niveau,
+    // sombre 32 + 0,6 × niveau), resserrées pour garder les libellés lisibles.
+    float3 lightTone = 0.54 + 0.44 * col;
+    float3 darkTone = 0.125 + 0.50 * col;
     float3 toned = mix(lightTone, darkTone, dark);
 
     // Arête de verre additive : deux lobes (haut-gauche, bas-droite) qui
@@ -135,22 +135,32 @@ half4 main(float2 coord) {
 }
 """
 
+/** Effet GPU prêt à poser, avec la marge de pixels autour de la pilule. */
+private class LiquidGlassEffect(val effect: RenderEffect, val padding: Int)
+
 /**
  * Effet de réfraction pour une pilule de [size] pixels, ou null si Android
  * n'expose pas les shaders GPU (avant Android 13) ou si le shader échoue.
+ *
+ * La couche de rendu déborde de [LiquidGlassEffect.padding] pixels : le flou
+ * large lit ainsi le vrai contenu au-delà du bord de la pilule (le bord de
+ * l'écran reste la seule limite), sans bande sombre sur le pourtour.
  */
-private fun liquidGlassEffect(size: IntSize, tint: Color, dark: Boolean): RenderEffect? {
+private fun liquidGlassEffect(size: IntSize, tint: Color, dark: Boolean): LiquidGlassEffect? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
     if (size.width <= 0 || size.height <= 0) return null
+    val padding = ceil(size.height * 0.26f).toInt().coerceAtLeast(1)
     return runCatching {
         val shader = RuntimeShader(LiquidGlassAgsL)
         shader.setFloatUniform("size", size.width.toFloat(), size.height.toFloat())
+        shader.setFloatUniform("offset", padding.toFloat(), padding.toFloat())
         shader.setFloatUniform("tint", tint.red, tint.green, tint.blue)
         shader.setFloatUniform("tintAmount", if (dark) 0.14f else 0.10f)
         shader.setFloatUniform("dark", if (dark) 1f else 0f)
         shader.setFloatUniform("refraction", 0.40f)
-        PlatformRenderEffect.createRuntimeShaderEffect(shader, "content")
+        val effect = PlatformRenderEffect.createRuntimeShaderEffect(shader, "content")
             .asComposeRenderEffect()
+        LiquidGlassEffect(effect, padding)
     }.getOrNull()
 }
 
@@ -176,7 +186,6 @@ internal fun LiquidGlassBackdrop(
     backdrop: GraphicsLayer,
     originInRoot: Offset,
     modifier: Modifier = Modifier,
-    shape: Shape = CircleShape,
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminanceIsDark()
@@ -189,23 +198,44 @@ internal fun LiquidGlassBackdrop(
     val fallback = remember(density) {
         blurFallback(with(density) { 16.dp.toPx() })
     }
-    val activeEffect = effect ?: fallback
+    val activeEffect = effect?.effect ?: fallback
 
-    Box(modifier = modifier.onSizeChanged { size = it }) {
-        if (activeEffect != null) {
-            // La couche est de la taille de la pilule ; son contenu est le
-            // morceau de [backdrop] qui se trouve juste derrière elle. Le
-            // RenderEffect (shader AGSL) déforme ensuite ce contenu.
+    Box(
+        modifier = modifier
+            .onSizeChanged { size = it }
+            .clip(CircleShape),
+    ) {
+        if (effect != null) {
+            // La couche déborde de `padding` pixels autour de la pilule : son
+            // contenu est le morceau de [backdrop] qui se trouve derrière elle,
+            // plus la marge nécessaire aux flous et à la lentille. Le
+            // RenderEffect (shader AGSL) déforme ensuite ce contenu, et le
+            // clip de la pilule masque le débordement.
+            val pad = effect.padding
             Box(
                 Modifier
                     .matchParentSize()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(
+                            Constraints.fixed(
+                                constraints.maxWidth + pad * 2,
+                                constraints.maxHeight + pad * 2,
+                            ),
+                        )
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            placeable.place(-pad, -pad)
+                        }
+                    }
                     .graphicsLayer {
                         clip = true
-                        renderEffect = activeEffect
+                        renderEffect = effect.effect
                     },
             ) {
                 Canvas(Modifier.fillMaxSize()) {
-                    translate(left = -originInRoot.x, top = -originInRoot.y) {
+                    translate(
+                        left = pad - originInRoot.x,
+                        top = pad - originInRoot.y,
+                    ) {
                         drawLayer(backdrop)
                     }
                 }

@@ -1,15 +1,15 @@
 {
-  "version": "2.3.3",
-  "codename": "Épissure",
-  "versionCode": 50,
-  "bundle": "index-BUfj-Pug.js",
+  "version": "2.3.4",
+  "codename": "Sabord",
+  "versionCode": 51,
+  "bundle": "index-BMPvxFJC.js",
   "assetCount": 11,
-  "assetsSha256": "79d3aac473d5fbfb93ce094dcc216a4a5fe3fe00b0a8f309e23bd8b865753bde",
+  "assetsSha256": "f29a9fa10782843f6e9a8ec87c1e2d62136a88a65aed6780f75649712b9ab1af",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.3",
-    "versionCode": 50,
+    "versionName": "2.3.4",
+    "versionCode": 51,
     "size": 13356888,
-    "sha256": "9b549cab9299cacc99ae917399c00945e68d6bdc18918efad153ab5b6721e8ae"
+    "sha256": "27485b59058d94fbccc5dcd13e51365e994b41bc4f89d150848f121dcaf6daf7"
   }
 }
