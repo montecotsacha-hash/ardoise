@@ -42,8 +42,8 @@ un compte Play public personnel gratuit :
 | `applicationId`             | `com.pronote.clay`                                                                         |
 | Version                     | 2.3.12 « Galoche » (versionCode 59)                                                      |
 | Android minimum / cible     | API 26 (8.0) / API 35                                                                      |
-| APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `a83842753e61e3fcfe66775abf98665a70f95881133c27cde340eb81a849c710` |
-| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `4f235b853f3ff0dbe075b95b87d7fda6699a50b4257619f9de2b1bd277860170` |
+| APK signé (site + release GitHub, binaire identique) | `Ardoise.apk` — SHA-256 `1e78d7bf337ce7fb42e0608480f03b22f4503c380ae4c46a406de59835c45fbf` |
+| Bundle pour magasins        | `Ardoise.aab` — SHA-256 `71fbf6adcbb88e9caae21eb36bd8c8aef2fdfca664096c133558f4e3b1b3fe84` |
 | Clé d'upload                | `android/app/upload-keystore.jks` (RSA 4096, valable 30 ans, créée le 14/11/2026), hors git |
 | Mots de passe de la clé     | `android/app/keystore.properties`, hors git                                                |
 | Captures d'écran            | `screenshots/app/` — captures réelles de l'app sur émulateur 720×1560 (Play, magasins, Github) |
