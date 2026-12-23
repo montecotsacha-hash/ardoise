@@ -208,8 +208,13 @@ class AppContainer(context: Context) {
             .edit()
             .putString("active", accountId)
             .apply()
+        // Les widgets lisent le compte actif : sans ce rafraîchissement, la
+        // connexion laissait les widgets vides (ou sur l'ancien compte) et la
+        // déconnexion y laissait les notes du compte précédent.
+        refreshWidgets()
     }
 
+    @Volatile
     private var activeAccount: String? =
         appContext.getSharedPreferences("pronote_accounts", Context.MODE_PRIVATE)
             .getString("active", null)

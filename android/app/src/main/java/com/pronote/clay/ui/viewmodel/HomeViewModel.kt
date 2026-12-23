@@ -297,6 +297,10 @@ class HomeViewModel(
                         _selectedPeriod.value = previousPeriod
                         container.rememberPeriod.execute(accountId, previousPeriod)
                     }
+                    // Le trimestre retenu (demandé ou revenu en arrière) a
+                    // changé sans sauvegarde d'instantané : l'écran affiche
+                    // peut-être déjà un autre cache que le widget.
+                    container.refreshWidgets()
                     val fallback = cached ?: previousSnapshot
                     _state.value = if (fallback != null) {
                         HomeUiState.SyncIssue(

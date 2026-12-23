@@ -74,8 +74,8 @@ internal fun pronoteValue(parent: JSONObject, key: String): Any? =
 /** Nombre d'une clé Pronote : nombre nu, chaîne « 15,5 » ou objet `{ "V": … }`. */
 internal fun pronoteDouble(parent: JSONObject, key: String): Double? =
     when (val value = unwrapPronote(parent.opt(key))) {
-        is Number -> value.toDouble()
-        is String -> value.trim().replace(',', '.').toDoubleOrNull()
+        is Number -> value.toDouble().takeIf { it.isFinite() }
+        is String -> value.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
         else -> null
     }
 
@@ -104,7 +104,9 @@ internal fun parsePronoteGrade(raw: String): Double? {
     return when {
         kind == 6 || kind == 7 -> 0.0
         kind != 0 -> null
-        else -> points
+        // Une valeur non finie (« NaN », « Infinity ») ferait échouer
+        // l'écriture du cache : ce n'est pas une note.
+        else -> points?.takeIf { it.isFinite() }
     }
 }
 

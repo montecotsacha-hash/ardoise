@@ -1,15 +1,15 @@
 {
-  "version": "2.3.8",
-  "codename": "Taquet",
-  "versionCode": 55,
-  "bundle": "index-BsJrRbu5.js",
+  "version": "2.3.9",
+  "codename": "Ridoir",
+  "versionCode": 56,
+  "bundle": "index-DSsE72Vf.js",
   "assetCount": 11,
-  "assetsSha256": "102d9604cfc37c25512521019c40b0083b31612d2901eee5aae210656e42b7fa",
+  "assetsSha256": "e01f9500da6dc229284b590a6373d054ce457e8a2188687db1538f0a446c90af",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.8",
-    "versionCode": 55,
+    "versionName": "2.3.9",
+    "versionCode": 56,
     "size": 13373272,
-    "sha256": "4207d3e8d2257eaa58067673dbaa850dfc06c694ac94f4efa1c28df6e15790d3"
+    "sha256": "f8a663b2aa3aa7a16b8d7016c2f6a803aa35d4db55edcf720550f0be088c6e18"
   }
 }

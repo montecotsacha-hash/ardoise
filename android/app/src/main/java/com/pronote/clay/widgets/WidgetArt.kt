@@ -371,8 +371,8 @@ object WidgetArt {
         canvas: Canvas, c: RectF, d: Float, p: Palette, snapshot: SchoolSnapshot?,
     ) {
         // Même ordre que la liste de l'app : la note la plus récente d'abord.
-        val latest = snapshot?.grades?.sortedByDescending { it.date }?.firstOrNull()
-        if (latest == null) {
+        val latest = WidgetData.latestGrade(snapshot)
+        if (snapshot == null || latest == null) {
             drawEmpty(canvas, c, d, p, "La prochaine note s'affichera ici")
             return
         }
@@ -397,21 +397,24 @@ object WidgetArt {
             c.left + 14f * d, rowTop, name,
         )
 
-        // La note se taille dans la place qui reste entre l'en-tête et la date :
+        // La note se taille dans la place qui reste entre l'en-tête et le pied :
         // dimensionnée sur toute la hauteur de la carte, elle débordait et
         // était rognée sur un widget bas (la note semblait ne pas s'afficher).
         val sub = bodyPaint(11f * d, p)
         val dateLine = formatDate(latest.date)
-        val titleLine = latest.title.takeIf { it.isNotBlank() && it != "null" }
-        val showTitle = titleLine != null && c.height() > 150f * d
+        val titleLine = WidgetData.gradeTitle(latest, subject)
+        // Le titre (« DS n°4 ») tient dès la taille par défaut : sans lui, le
+        // widget ne montrait que la matière et semblait afficher une autre note
+        // que la ligne « DS n°4 » de l'app.
+        val showTitle = titleLine != null && c.height() > 100f * d
         val footerHeight = height(sub) * (if (showTitle) 2.1f else 1f)
         val gradeTop = rowTop + height(name) + 4f * d
         val valueRect = RectF(
             c.left, gradeTop, c.right,
             max(gradeTop, c.bottom - footerHeight - 2f * d),
         )
-        val value = AverageCalculator.trim(latest.value)
-        val unit = "/" + AverageCalculator.trim(latest.maxValue)
+        // Même texte que la liste de l'app (« 15,5 » et « /20 »).
+        val (value, unit) = WidgetData.gradeTexts(latest)
         val (size, _) = sized(
             valueRect, d, value, unit, pill = null,
             maxSizeDp = 44f, minSizeDp = 10f,
@@ -763,8 +766,8 @@ object WidgetArt {
     private fun drawNotes(
         canvas: Canvas, c: RectF, d: Float, p: Palette, snapshot: SchoolSnapshot?,
     ) {
-        val grades = snapshot?.grades.orEmpty().sortedByDescending { it.date }
-        if (grades.isEmpty()) {
+        val grades = WidgetData.gradesByDateDescending(snapshot)
+        if (snapshot == null || grades.isEmpty()) {
             drawEmpty(canvas, c, d, p, "La prochaine note s'affichera ici")
             return
         }
@@ -773,46 +776,77 @@ object WidgetArt {
         // Les rangées se partagent la hauteur disponible : avec un plafond
         // fixe, la troisième note sortait de la carte et n'était pas dessinée.
         val rowH = (c.height() - eyebrowH - 4f * d) / rows.size
-        val namePaint = textPaint(11.5f * d, p.text, family = "sans-serif-medium")
-        val valuePaint = numberPaint(min(rowH * 0.60f, 18f * d), inkColor(p), d)
+        val dense = rowH >= 26f * d
+        val nameSize = if (dense) 11.5f * d else min(rowH * 0.46f, 11.5f * d)
+        val namePaint = textPaint(nameSize, p.text, family = "sans-serif-medium")
+        val detailPaint = textPaint(min(rowH * 0.28f, 9f * d), p.muted)
+        val valuePaint = numberPaint(min(rowH * 0.52f, 17f * d), inkColor(p), d)
+        val gutter = 11f * d
         rows.forEachIndexed { index, grade ->
             val top = c.top + eyebrowH + 2f * d + rowH * index
-            val subject = snapshot?.subjects?.firstOrNull { it.id == grade.subjectId }?.name ?: "Note"
-            drawTextTop(
-                canvas, fit(subject, namePaint, c.width() * 0.62f),
-                c.left, top + rowH * 0.20f, namePaint,
+            val subject = snapshot.subjects.firstOrNull { it.id == grade.subjectId }
+            val accent = accentFor(subject?.colorIndex ?: 0)
+            // Même en-tête que la ligne de l'app : le titre du devoir
+            // (« DS n°4 »), la matière seulement quand le titre manque.
+            val title = WidgetData.gradeTitle(grade, subject) ?: subject?.name ?: "Note"
+            val valueWidth = valuePaint.measureText(AverageCalculator.formatGrade(grade.value, grade.maxValue))
+            val textWidth = (c.width() - valueWidth - gutter - 8f * d).coerceAtLeast(1f)
+            val titleTop = top + if (dense) rowH * 0.10f else (rowH - height(namePaint)) / 2f
+            canvas.drawCircle(
+                c.left + 3f * d, titleTop + height(namePaint) * 0.42f, 3f * d,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent },
             )
+            drawTextTop(
+                canvas, fit(title, namePaint, textWidth),
+                c.left + gutter, titleTop, namePaint,
+            )
+            if (dense) {
+                val secondary = listOfNotNull(
+                    subject?.name?.takeIf { !it.equals(title, ignoreCase = true) },
+                    formatDate(grade.date).takeIf { grade.date.isNotBlank() },
+                ).joinToString(" · ")
+                if (secondary.isNotBlank()) {
+                    drawTextTop(
+                        canvas, fit(secondary, detailPaint, textWidth),
+                        c.left + gutter, top + rowH * 0.56f, detailPaint,
+                    )
+                }
+            }
             val value = AverageCalculator.formatGrade(grade.value, grade.maxValue)
-            drawTextTop(canvas, value, c.right - valuePaint.measureText(value), top + rowH * 0.06f, valuePaint)
+            drawTextTop(
+                canvas, value, c.right - valueWidth,
+                top + if (dense) rowH * 0.06f else (rowH - height(valuePaint)) / 2f, valuePaint,
+            )
         }
     }
 
-    /** Trois matières et leur moyenne, avec la pastille de couleur. */
+    /** Trois matières et leur moyenne, comme la liste « Matières » de l'app. */
     private fun drawSubjects(
         canvas: Canvas, c: RectF, d: Float, p: Palette, snapshot: SchoolSnapshot?,
     ) {
-        val rows = snapshot?.subjectAverages.orEmpty().sortedByDescending { it.value }
-        if (snapshot == null || rows.isEmpty()) {
+        // Mêmes valeurs que l'app : moyenne officielle ou recalculée depuis les
+        // notes, dans l'ordre des matières. Lire les seules moyennes stockées
+        // omettait les matières sans moyenne Pronote et changeait l'ordre.
+        val shown = WidgetData.subjectLines(snapshot).take(3)
+        if (snapshot == null || shown.isEmpty()) {
             drawEmpty(canvas, c, d, p, "Tes moyennes par matière")
             return
         }
         val eyebrowH = drawEyebrowIfRoom(canvas, c, d, p, "MOYENNES PAR MATIÈRE")
-        val shown = rows.take(3)
         val rowH = (c.height() - eyebrowH - 4f * d) / shown.size
         val namePaint = textPaint(11.5f * d, p.text, family = "sans-serif-medium")
         val valuePaint = numberPaint(min(rowH * 0.58f, 17f * d), inkColor(p), d)
-        shown.forEachIndexed { index, average ->
-            val subject = snapshot.subjects.firstOrNull { it.id == average.subjectId }
+        shown.forEachIndexed { index, line ->
             val top = c.top + eyebrowH + 2f * d + rowH * index
             canvas.drawCircle(
                 c.left + 3f * d, top + rowH * 0.40f, 3.2f * d,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentFor(subject?.colorIndex ?: 0) },
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentFor(line.subject.colorIndex) },
             )
+            val value = line.display
             drawTextTop(
-                canvas, fit(subject?.name ?: "Matière", namePaint, c.width() * 0.66f),
+                canvas, fit(line.subject.name, namePaint, c.width() - valuePaint.measureText(value) - 18f * d),
                 c.left + 11f * d, top + rowH * 0.18f, namePaint,
             )
-            val value = AverageCalculator.formatAverage(average.value)
             drawTextTop(canvas, value, c.right - valuePaint.measureText(value), top + rowH * 0.05f, valuePaint)
         }
     }

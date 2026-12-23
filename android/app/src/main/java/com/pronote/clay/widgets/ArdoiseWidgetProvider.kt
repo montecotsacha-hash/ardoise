@@ -56,31 +56,49 @@ abstract class ArdoiseWidgetProvider : AppWidgetProvider() {
         fallbackHeightDp: Int,
     ) {
         for (id in appWidgetIds) {
-            val options = appWidgetManager.getAppWidgetOptions(id)
-            val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-                .takeIf { it > 0 } ?: fallbackWidthDp
-            // Portrait height: while the launcher reports the landscape size
-            // (e.g. during a resize), the portrait bundle still carries the
-            // real vertical space — using MAX_HEIGHT instead of MIN prevents
-            // the crushed mid-layout widgets.
-            val heightDp = maxOf(
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
-            ).takeIf { it > 0 } ?: fallbackHeightDp
-            val views = buildRemoteViews(context, kind, widthDp, heightDp, id) ?: continue
-            appWidgetManager.updateAppWidget(id, views)
+            // Un widget qui échoue ne doit pas empêcher les autres de se
+            // redessiner (une note corrompue, un bitmap trop gros…).
+            runCatching {
+                val options = appWidgetManager.getAppWidgetOptions(id)
+                val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+                    .takeIf { it > 0 } ?: fallbackWidthDp
+                // Portrait height: while the launcher reports the landscape size
+                // (e.g. during a resize), the portrait bundle still carries the
+                // real vertical space — using MAX_HEIGHT instead of MIN prevents
+                // the crushed mid-layout widgets.
+                val heightDp = maxOf(
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+                ).takeIf { it > 0 } ?: fallbackHeightDp
+                val views = buildRemoteViews(context, kind, widthDp, heightDp, id)
+                    ?: return@runCatching
+                appWidgetManager.updateAppWidget(id, views)
+            }.onFailure {
+                Logger.warn("Widget $kind render failed: ${it.javaClass.simpleName}")
+            }
         }
     }
 
     companion object {
 
+        /**
+         * Un seul fil, dans l'ordre : deux rafraîchissements simultanés (fin de
+         * synchro, connexion, retour au premier plan) ne peuvent plus se
+         * dépasser et un ancien rendu ne réécrit jamais le nouveau.
+         */
+        private val updateExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "ardoise-widgets").apply { isDaemon = true }
+        }
+
         /** Called after every snapshot save so widgets never show stale data. */
         fun updateAllAsync(context: Context) {
             val appContext = context.applicationContext
-            Thread {
-                runCatching { updateAll(appContext) }
-                    .onFailure { Logger.warn("Widget update failed: ${it.javaClass.simpleName}") }
-            }.start()
+            runCatching {
+                updateExecutor.execute {
+                    runCatching { updateAll(appContext) }
+                        .onFailure { Logger.warn("Widget update failed: ${it.javaClass.simpleName}") }
+                }
+            }
         }
 
         fun updateAll(context: Context) {
