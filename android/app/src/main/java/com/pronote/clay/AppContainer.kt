@@ -106,6 +106,12 @@ class AppContainer(context: Context) {
 
     private val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
 
+    /** Code de la version installée (versionCode du manifeste Android). */
+    val installedVersionCode: Int = PackageInfoCompat.getLongVersionCode(packageInfo).toInt()
+
+    /** Nom lisible de la version installée, affiché après une mise à jour. */
+    val installedVersionName: String = packageInfo.versionName.orEmpty()
+
     /** Version installée, affichée dans les réglages à côté de la version publiée. */
     val installedVersionLabel: String =
         "${packageInfo.versionName ?: "?"} (${PackageInfoCompat.getLongVersionCode(packageInfo)})"
@@ -117,7 +123,7 @@ class AppContainer(context: Context) {
      */
     val updateChecker: UpdateChecker? =
         if (isDebuggable) null
-        else UpdateChecker(currentVersionCode = PackageInfoCompat.getLongVersionCode(packageInfo).toInt())
+        else UpdateChecker(currentVersionCode = installedVersionCode)
 
     val preferences = PreferencesStore(appContext)
 

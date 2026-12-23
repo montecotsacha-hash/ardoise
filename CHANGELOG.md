@@ -11,6 +11,7 @@ la navigation et au papier — rien de plus.
 
 ## Versions
 
+- `2.3.5` — « Écope » — 23 décembre 2026 : le dialogue de mise à jour redevient une carte opaque et nette (fond pleine couleur du thème, liseré et ombre) au lieu d'un panneau translucide. Au premier lancement qui suit une mise à jour installée, un écran d'accueil dédié anime le logo d'Ardoise pendant que l'application se recharge : il pousse avec un léger rebond, tangue doucement, un reflet le traverse et un halo respire derrière lui, puis l'écran s'efface — un toucher passe l'animation et « Réduire les animations » l'écourte et la fige.
 - `2.3.4` — « Sabord » — 23 décembre 2026 : finitions du Liquid Glass. La couche rendue déborde désormais autour de la barre pour que les flous lisent le vrai contenu au-delà du bord, sans bande sombre sur le pourtour ; les courbes de tons sont resserrées et documentées comme inspirées des mesures d'iOS, pour garder les libellés des onglets lisibles en clair comme en sombre ; le shader est simplifié (un seul noyau de flou paramétré, borne morte retirée) et n'a plus de paramètre de forme inutilisé.
 - `2.3.3` — « Épissure » — 23 décembre 2026 : le Liquid Glass suit le modèle mesuré du verre d'iOS 26. Le corps devient un vrai verre dépoli à deux échelles (flou fin qui garde la forme du contenu + flou large qui n'en garde que la couleur), la lentille ne travaille que dans une bande au bord de la pilule (0,6 du rayon, décalage vers l'intérieur qui s'éteint jusqu'au centre) — plus de dispersion arc-en-ciel ni de contour blanc dur : le bord est éclairé par une arête additive à deux lobes qui s'efface sur un fond clair, avec un reflet spéculaire discret. La teinte suit les courbes de tons mesurées (éclaircissement en clair, noir relevé et blanc comprimé en sombre) en gardant la couleur du fond, et l'ombre de la barre devient douce et discrète.
 - `2.3.2` — « Bordereau » — 22 décembre 2026 : le Liquid Glass redevient lisible. Le verre dépoli floute vraiment le contenu derrière la barre de navigation (noyau à 9 points) au lieu de le dédoubler, la lentille ne déforme plus que le bord de la pilule — le centre reste net et sans traînée —, le liseré chromatique devient discret et la teinte du thème remonte pour que la barre reste distincte du contenu. Le repli sur Android 12 reprend un voile plus présent et un flou plus doux.
@@ -60,6 +61,6 @@ Trois entrées y étaient déjà prises par des versions publiées (`Carré` 2.0
 réserve promettait donc des noms déjà donnés. Un test vérifie désormais que
 chaque nom de la réserve est libre et unique.
 
-- `Écope`
 - `Moulinet`
 - `Poulie`
+- `Ridoir`

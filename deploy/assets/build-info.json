@@ -1,15 +1,15 @@
 {
-  "version": "2.3.4",
-  "codename": "Sabord",
-  "versionCode": 51,
-  "bundle": "index-BMPvxFJC.js",
+  "version": "2.3.5",
+  "codename": "Écope",
+  "versionCode": 52,
+  "bundle": "index-DHX_YgM0.js",
   "assetCount": 11,
-  "assetsSha256": "f29a9fa10782843f6e9a8ec87c1e2d62136a88a65aed6780f75649712b9ab1af",
+  "assetsSha256": "ead384e6504123614d01896d8699050e935958075619ebe82af10795e6792d88",
   "apk": {
     "name": "Ardoise.apk",
-    "versionName": "2.3.4",
-    "versionCode": 51,
+    "versionName": "2.3.5",
+    "versionCode": 52,
     "size": 13356888,
-    "sha256": "73180f33036e6d364c9a6ef10ee292e96a99b86b1f1cea21b9085b752098faf9"
+    "sha256": "04724285d148967b637c4278b18739993a57a654d2931223c1c92d6650cd7240"
   }
 }

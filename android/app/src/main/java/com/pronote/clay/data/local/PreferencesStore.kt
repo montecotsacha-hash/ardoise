@@ -47,4 +47,15 @@ class PreferencesStore(context: Context) {
     fun clear() {
         prefs.edit().clear().apply()
     }
+
+    /**
+     * Code de la dernière version d'Ardoise ouverte sur cet appareil (0 si
+     * aucune). Sert à fêter l'arrivée d'une nouvelle version après une mise à
+     * jour, sans le refaire à chaque lancement.
+     */
+    fun lastSeenVersionCode(): Int = prefs.getInt("lastSeenVersionCode", 0)
+
+    fun markVersionSeen(versionCode: Int) {
+        prefs.edit().putInt("lastSeenVersionCode", versionCode).apply()
+    }
 }

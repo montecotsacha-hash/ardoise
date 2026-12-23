@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -48,8 +51,6 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.pronote.clay.data.remote.UpdateInfo
-import com.pronote.clay.ui.theme.LocalFrosted
-import com.pronote.clay.ui.theme.frosted
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -286,7 +287,7 @@ fun UpdateDownloadDialog(
         },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        val tokens = LocalFrosted.current
+        val shape = RoundedCornerShape(32.dp)
         Box(
             Modifier
                 .fillMaxSize()
@@ -294,10 +295,24 @@ fun UpdateDownloadDialog(
                 .padding(28.dp),
             contentAlignment = Alignment.Center,
         ) {
+            // Carte opaque : le dialogue de mise à jour doit rester net et
+            // lisible, sans laisser deviner l'écran derrière lui.
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .frosted(RoundedCornerShape(32.dp), tokens.tint, elevation = 18.dp)
+                    .shadow(
+                        elevation = 18.dp,
+                        shape = shape,
+                        ambientColor = Color.Black.copy(alpha = 0.16f),
+                        spotColor = Color.Black.copy(alpha = 0.20f),
+                    )
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                        shape = shape,
+                    )
                     .padding(horizontal = 24.dp, vertical = 24.dp),
             ) {
                 Text(

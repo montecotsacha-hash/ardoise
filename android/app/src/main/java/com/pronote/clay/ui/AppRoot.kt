@@ -15,11 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pronote.clay.notifications.LocalNotifications
+import com.pronote.clay.ui.components.UpdateSplashOverlay
 import com.pronote.clay.ui.components.clay
 import com.pronote.clay.ui.screens.LoginScreen
 import com.pronote.clay.ui.theme.AmbientBackdrop
@@ -42,6 +46,20 @@ fun AppRoot(viewModel: HomeViewModel) {
     val preferences by viewModel.preferences.collectAsState()
     val event by viewModel.events.collectAsState()
     val context = LocalContext.current
+    val animationsOff = preferences.reduceMotion || systemAnimationsDisabled(context)
+
+    // Premier lancement d'une version qui vient d'être installée : le logo
+    // s'anime pendant que l'application se recharge. On mémorise aussitôt la
+    // version vue pour ne le montrer qu'une fois (et jamais sur une première
+    // installation, où il n'y a pas de « nouvelle » version à fêter).
+    var updateSplash by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val store = viewModel.container.preferences
+        val current = viewModel.container.installedVersionCode
+        val lastSeen = store.lastSeenVersionCode()
+        if (lastSeen > 0 && current > lastSeen && !animationsOff) updateSplash = true
+        store.markVersionSeen(current)
+    }
 
     LaunchedEffect(event) {
         when (val current = event) {
@@ -69,7 +87,7 @@ fun AppRoot(viewModel: HomeViewModel) {
         dynamicColor = preferences.dynamicColor,
         // Le choix de l'app suffit, mais couper les animations dans Android
         // doit aussi les couper ici : c'est le même besoin d'accessibilité.
-        reduceMotion = preferences.reduceMotion || systemAnimationsDisabled(context),
+        reduceMotion = animationsOff,
     ) {
         // The ambient field is the canvas of the whole design system: every
         // screen draws its translucent chrome on top of it.
@@ -99,6 +117,12 @@ fun AppRoot(viewModel: HomeViewModel) {
                 is HomeUiState.Offline -> AppShell(viewModel)
                 is HomeUiState.SyncIssue -> AppShell(viewModel)
             }
+            }
+            if (updateSplash) {
+                UpdateSplashOverlay(
+                    versionLabel = viewModel.container.installedVersionName,
+                    onFinished = { updateSplash = false },
+                )
             }
         }
     }
